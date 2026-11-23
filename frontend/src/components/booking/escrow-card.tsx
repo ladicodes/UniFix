@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, Loader2 } from "lucide-react";
-import { cn, dateTime, money, shortAddress, shortHash, usdc } from "@/lib/format";
+import { cn, dateTime, money, rateLabel, shortAddress, shortHash, usdc } from "@/lib/format";
 import { explorerContract, explorerTx, NETWORK } from "@/lib/stellar";
 import type { Escrow } from "@/lib/types";
 import { EscrowBadge, RECONCILIATION } from "../status";
@@ -36,7 +36,7 @@ export function EscrowCard({ escrow }: { escrow: Escrow }) {
         <dd className="tnum text-right">{money(escrow.localAmount, escrow.currency)}</dd>
         <dt className="text-ink-3">Rate used</dt>
         <dd className="tnum text-right">
-          {money(escrow.rate, escrow.currency)} per USDC
+          {rateLabel(escrow.rate, escrow.currency)} per USDC
         </dd>
         <dt className="text-ink-3">Network</dt>
         <dd className="text-right">{NETWORK.label}</dd>

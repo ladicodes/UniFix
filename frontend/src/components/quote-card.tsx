@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CalendarDays, Lock } from "lucide-react";
 import { api } from "@/lib/api";
-import { cn, money, shortDate, shortHash, toUsdc, usdc, RATES } from "@/lib/format";
+import { cn, money, rateLabel, shortDate, shortHash, toUsdc, usdc, RATES } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { useToast } from "./providers";
 import { Badge, Button, Dialog, ErrorNote } from "./ui";
@@ -136,7 +136,7 @@ export function QuoteCard({
           </li>
           <li>
             Next you fund <strong className="text-ink">{usdc(toUsdc(quote.total, quote.currency))}</strong> into the escrow contract at an indicative rate of{" "}
-            {money(RATES[quote.currency], quote.currency)} per USDC.
+            {rateLabel(RATES[quote.currency], quote.currency)} per USDC.
           </li>
           <li>The money stays in escrow until you approve the finished job or a dispute is resolved.</li>
         </ul>

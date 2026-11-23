@@ -42,6 +42,16 @@ export function money(amount: number, currency: Currency) {
   }).format(amount);
 }
 
+/** Exchange rates keep two decimals: GHS 15.4 must not display as 15. */
+export function rateLabel(rate: number, currency: Currency) {
+  return new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-GH", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(rate);
+}
+
 export function usdc(amount: number) {
   return `${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`;
 }

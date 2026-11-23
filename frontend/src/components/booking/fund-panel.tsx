@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, Check, Lock, Wallet } from "lucide-react";
 import { api, IS_DEMO } from "@/lib/api";
-import { cn, money, NETWORK_FEE_XLM, RATES, shortAddress, toUsdc, usdc } from "@/lib/format";
+import { cn, money, NETWORK_FEE_XLM, rateLabel, RATES, shortAddress, toUsdc, usdc } from "@/lib/format";
 import { NETWORK, signXdr } from "@/lib/stellar";
 import type { BookingBundle } from "@/lib/types";
 import { useToast, useWallet } from "../providers";
@@ -126,7 +126,7 @@ export function FundPanel({ b }: { b: BookingBundle }) {
                 <dt className="text-ink-3">Agreed price</dt>
                 <dd className="tnum text-right">{money(b.quote.total, b.quote.currency)}</dd>
                 <dt className="text-ink-3">Indicative rate</dt>
-                <dd className="tnum text-right">{money(RATES[b.quote.currency], b.quote.currency)} per USDC</dd>
+                <dd className="tnum text-right">{rateLabel(RATES[b.quote.currency], b.quote.currency)} per USDC</dd>
                 <dt className="text-ink-3">Network fee</dt>
                 <dd className="tnum text-right">about {NETWORK_FEE_XLM} XLM</dd>
                 <dt className="text-ink-3">UniFix fee</dt>
