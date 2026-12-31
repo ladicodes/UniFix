@@ -1,7 +1,6 @@
 // What the dashboard remembers: which side of the counter you're on, what you've read, who you've saved, and your details.
 // Your details and saved people are kept in this browser until the backend is connected.
 import { useSyncExternalStore } from "react";
-import { useLocation } from "react-router";
 import type { CampusSlug } from "./campus";
 
 export interface Me {
@@ -57,11 +56,3 @@ export const setMe = (me: Partial<Me>) => change({ me: { ...desk.me, ...me } });
 export const toggleSaved = (id: string) => change({ saved: desk.saved.includes(id) ? desk.saved.filter((x) => x !== id) : [...desk.saved, id] });
 export const markRead = (ids: string[]) => ids.some((id) => !desk.read.includes(id)) && change({ read: [...new Set([...desk.read, ...ids])] });
 export const markSeen = (id: string, count: number) => (desk.seen[id] ?? 0) < count && change({ seen: { ...desk.seen, [id]: count } });
-
-const never = () => () => {};
-/** A value from the address, like ?with=. Null while the page is still the plain HTML it was sent as. */
-export function useParam(name: string) {
-  const { search } = useLocation();
-  const ready = useSyncExternalStore(never, () => true, () => false);
-  return ready ? new URLSearchParams(search).get(name) : null;
-}

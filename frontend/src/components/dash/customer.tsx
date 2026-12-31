@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@/components/link";
 import { tradeOf } from "@/lib/campus";
-import { useParam } from "@/lib/desk";
+import { useParam } from "@/lib/param";
 import { firstName, isHeld, nextUp, totalOf, updateJob, useJobs, type Job, type Stage } from "@/lib/jobs";
 import { takeDown, useRequests, type Request } from "@/lib/requests";
 import { Box } from "./box";

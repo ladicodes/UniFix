@@ -1,26 +1,14 @@
 import { Check } from "lucide-react";
 import type { TradeSlug } from "@/lib/campus";
+import { testsFor } from "@/lib/words";
 
-/** What's worth trying before money moves, for each kind of work. */
-const TESTS: Record<TradeSlug, string[]> = {
-  "phone-repair": ["Touch works in every corner", "No lines or dark spots", "It charges"],
-  "laptop-repair": ["It starts and stays on", "The lid opens and stays up", "Every key works"],
-  electrician: ["It runs on every speed", "Nothing gets hot", "No sparks or humming"],
-  plumber: ["No drip after five minutes", "Hot and cold both run", "The floor stayed dry"],
-  laundry: ["Everything came back", "Collars and cuffs are clean", "Fully dry"],
-  tailor: ["The tear is closed", "It fits when you wear it", "The thread matches"],
-  cleaner: ["Corners and under the bed", "Nothing was moved or lost", "The floor is dry"],
-  carpenter: ["It stands without a wobble", "Nothing sharp is sticking out", "Doors and drawers close"],
-  "ac-technician": ["Cold air within five minutes", "No water inside", "No smell"],
-  generator: ["It starts on the first pulls", "Runs ten minutes without stopping", "No fuel smell"],
-};
-export const testsFor = (trade: TradeSlug) => TESTS[trade];
+export { testsFor };
 
 export function Checklist({ trade, title, ticked, onTick }: { trade: TradeSlug; title: string; ticked: string[]; onTick: (ticked: string[]) => void }) {
   return (
     <fieldset className="checks">
       <legend>{title}</legend>
-      {TESTS[trade].map((t) => (
+      {testsFor(trade).map((t) => (
         <label key={t}>
           <input type="checkbox" className="sr-only" checked={ticked.includes(t)} onChange={(e) => onTick(e.target.checked ? [...ticked, t] : ticked.filter((x) => x !== t))} />
           <i aria-hidden>

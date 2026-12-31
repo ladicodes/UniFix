@@ -1,7 +1,9 @@
 import type { TradeSlug } from "@/lib/campus";
 import { cn } from "@/lib/format";
 import { Link } from "@/components/link";
-import { naira } from "./parts";
+import { DAYS, dayOf, naira, NOW } from "@/lib/words";
+
+export { DAYS, dayOf };
 
 /** The locked box, with roughly as many notes in it as the sum. */
 export const Cash = ({ held, className }: { held: number; className?: string }) => (
@@ -51,16 +53,6 @@ export function Box({ title, held, lines, more, children }: { title: string; hel
       </dl>
     </section>
   );
-}
-
-// The demo stands still on a Thursday morning, 19 hours after Seyi finished the phone.
-export const DAYS = ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"];
-const NOW = 9.33 / 24;
-/** "Saturday at 14:20" as days from the start of today. */
-export function dayOf(when: string) {
-  const [day, clock] = when.split(" at ");
-  const [h, m] = (clock ?? "12:00").split(":").map(Number);
-  return DAYS.indexOf(day!) + (h! + m! / 60) / 24;
 }
 
 /** One job across the week: being fixed, then the 72 hours to check it, then the money goes. */

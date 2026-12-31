@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@/components/link";
-import { useParam } from "@/lib/desk";
+import { useParam } from "@/lib/param";
 import { cn } from "@/lib/format";
 import { offer, say, setOpen, setStage, useShop, type Ask, type ShopJob, type ShopStage } from "@/lib/shop";
 import { Box, Week } from "./box";

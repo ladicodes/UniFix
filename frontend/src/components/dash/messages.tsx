@@ -3,21 +3,17 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Chat, Talk } from "@/components/jobs/chat";
 import { Link } from "@/components/link";
-import { startCall, type Who } from "@/lib/call";
-import { markSeen, useParam } from "@/lib/desk";
+import { startCall } from "@/lib/call";
+import { markSeen } from "@/lib/desk";
+import { useParam } from "@/lib/param";
 import { cn, initials } from "@/lib/format";
-import { firstName, isHeld, totalOf, updateJob, type Message } from "@/lib/jobs";
+import { firstName, isHeld, updateJob } from "@/lib/jobs";
 import { useSide, useThreads } from "@/lib/news";
 import { say } from "@/lib/shop";
+import { QUICK, saidOf, send, stateOf, sumOf, whoOf, type Thread } from "@/lib/thread";
 import { Thing } from "./object";
-import { JOB_STATE, MAIN, naira, SECOND, SHOP_STATE, TEXT } from "./parts";
+import { MAIN, naira, SECOND, TEXT } from "./parts";
 
-type Thread = ReturnType<typeof useThreads>[number];
-const sumOf = (t: Thread) => (t.job ? totalOf(t.job) : t.bench!.price);
-const stateOf = (t: Thread) => (t.job ? JOB_STATE[t.job.stage] : SHOP_STATE[t.bench!.stage]);
-const saidOf = (t: Thread, m: Message) => m.text ?? (m.call ? (m.call.video ? "Video call" : "Voice call") : m.kind === "quote" ? `I can do it for ${naira(sumOf(t))}.` : "Sent a photo");
-const send = (t: Thread, m: Message) => (t.job ? updateJob(t.id, (j) => ({ messages: [...j.messages, m] })) : say(t.id, m));
-const whoOf = (t: Thread): Who => ({ id: t.id, side: t.job ? "job" : "bench", person: t.person, about: t.about, trade: t.trade, fixed: t.fixed });
 const small = (t: Thread) => `/room/thing-${t.trade}${t.fixed ? "-fixed" : ""}-small.avif`;
 
 const Fresh = ({ n }: { n: number }) =>
@@ -27,18 +23,6 @@ const Fresh = ({ n }: { n: number }) =>
       <span className="sr-only"> new</span>
     </span>
   );
-
-/** Things people say at each point. Tapping one puts it in the box to send or change. */
-const QUICK = {
-  quoted: ["When can you start?", "Is that with parts?"],
-  working: ["How is it going?", "Is Friday still okay?"],
-  finished: ["Where can I pick it up?", "It works, thank you."],
-  reported: ["Can you look at it again?"],
-  released: ["It’s still working well."],
-  agreed: ["I’m on my way.", "Which room are you in?"],
-  bench: ["It’s nearly done.", "The part is here."],
-  checking: ["Is everything working?", "Take your time."],
-};
 
 /** All your chats, the open one, and the job it's about. On a phone it's one at a time. */
 export function Messages() {

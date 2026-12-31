@@ -6,14 +6,13 @@ import { Link } from "@/components/link";
 import { CAMPUSES, PROS, tradeOf, WHEN, type CampusSlug, type TradeSlug } from "@/lib/campus";
 import { markRead, setMe, toggleSaved, useDesk, type Me } from "@/lib/desk";
 import { cn, money } from "@/lib/format";
+import { DO } from "@/lib/words";
 import { useNews, useSide, useThreads } from "@/lib/news";
 import { HALLS, JOB_SPOTS, spotOf, walk, type Spot } from "@/lib/places";
 import { useSession } from "@/lib/session";
 import { useShop } from "@/lib/shop";
 import { Thing } from "./object";
 import { MAIN, TEXT, things } from "./parts";
-
-const DO: Record<string, string> = { finished: "Check it", quoted: "See the price", new: "Send a price", agreed: "Start the job", working: "See the job", checking: "See the job", reported: "See the job", released: "See the job" };
 
 /** What has happened. What needs you stands on a bench of its own; the rest is a log. */
 export function Alerts() {
