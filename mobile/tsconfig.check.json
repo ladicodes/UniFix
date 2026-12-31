@@ -1,0 +1,9 @@
+{
+  // For checking only. The website's code finds React's types here even when its own packages aren't installed.
+  // Not in tsconfig.json, because the bundler follows that one and would load the types in place of React.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": { "@/*": ["./src/*", "../frontend/src/*"], "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"] }
+  }
+}
