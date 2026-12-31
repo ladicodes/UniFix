@@ -1,5 +1,3 @@
-"use client";
-
 // Live client for the UniFix FastAPI backend. Routes follow PRD section 10.
 // The backend owns business rules and reconciliation: this client never
 // treats a wallet signature as proof of settlement. It always re-reads
@@ -7,7 +5,7 @@
 
 import type { UniFixApi } from "./contract";
 
-const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "unifix-token";
 
 export class LiveApiError extends Error {

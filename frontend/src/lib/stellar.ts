@@ -1,5 +1,3 @@
-"use client";
-
 import {
   getAddress,
   getNetworkDetails,
@@ -13,7 +11,7 @@ export const NETWORK = {
   name: "TESTNET",
   label: "Stellar testnet",
   passphrase: "Test SDF Network ; September 2015",
-  horizon: process.env.NEXT_PUBLIC_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
+  horizon: import.meta.env.VITE_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
   explorer: "https://stellar.expert/explorer/testnet",
 };
 

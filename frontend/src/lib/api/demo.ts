@@ -1,9 +1,7 @@
-"use client";
-
 // In-browser demo backend. Persists to localStorage so the full customer-to-
 // professional journey can be clicked through without the FastAPI server.
 // Every chain transaction it produces is marked `simulated: true` and the UI
-// labels it as such. Live mode (NEXT_PUBLIC_API_URL) never touches this file.
+// labels it as such. Live mode (VITE_API_URL) never touches this file.
 
 import { createSeed, DB_VERSION, hex, type DB } from "../seed";
 import { RATES, toUsdc, overall, money } from "../format";

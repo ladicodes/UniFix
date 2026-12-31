@@ -1,6 +1,6 @@
 # UniFix frontend
 
-Next.js 16 (App Router), TypeScript, Tailwind CSS v4, TanStack Query, Motion, Freighter wallet API.
+Vite, React 19, React Router, TypeScript, Tailwind CSS v4, TanStack Query, Motion, Freighter wallet API.
 
 ## Run
 
@@ -14,10 +14,19 @@ With no environment variables the app runs in **demo mode**: an in-browser backe
 To use the FastAPI backend:
 
 ```bash
-NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+VITE_API_URL=http://localhost:8000 npm run dev
 # optional
-NEXT_PUBLIC_HORIZON_URL=https://horizon-testnet.stellar.org
+VITE_HORIZON_URL=https://horizon-testnet.stellar.org
 ```
+
+## Build
+
+```bash
+npm run build      # dist/: every page written out as finished HTML
+npm start          # serves dist/ on http://localhost:3000
+```
+
+Host `dist/` on any static host. Each page is `<path>/index.html` and unknown addresses get `404.html`. Pages and titles are listed in `src/routes.tsx`.
 
 ## Demo walkthrough
 
@@ -74,6 +83,6 @@ The frontend never treats a signature as settlement. After submitting a transact
 ## Design
 
 - Plain white ground. Indigo (`stellar`) is the one action colour; danfo yellow appears only on money that is held in escrow; green means released or verified; red means dispute or error.
-- Tokens and rules live at the top of `src/app/globals.css`: Tailwind's type scale only, weights 400/600/700, radii 8/16/full, neutral two-layer shadows, secondary text at 6:1 contrast.
+- Tokens and rules live at the top of `src/styles/globals.css`: Tailwind's type scale only, weights 400/600/700, radii 8/16/full, neutral two-layer shadows, secondary text at 6:1 contrast.
 - Archivo variable font; the width axis carries hierarchy (`font-wide` for display, normal width for reading).
 - The agreement ticket (`src/components/ticket.tsx`) follows a job from accepted quotation to paid, and shows the yellow band only while funds are held.

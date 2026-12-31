@@ -1,6 +1,4 @@
-"use client";
-
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, IS_DEMO } from "./api";
 import type { ProfessionalFilters } from "./types";
@@ -60,3 +58,12 @@ export function useAction<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>)
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries() });
 }
+
+const QUIET = "(prefers-reduced-motion: reduce)";
+const listen = (l: () => void) => {
+  const m = matchMedia(QUIET);
+  m.addEventListener("change", l);
+  return () => m.removeEventListener("change", l);
+};
+/** False when someone has asked their device for less motion, and while the page is still plain HTML. */
+export const useMoving = () => useSyncExternalStore(listen, () => !matchMedia(QUIET).matches, () => false);

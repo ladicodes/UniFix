@@ -1,0 +1,7 @@
+[
+  { "id": "eni-njoku", "name": "Eni Njoku Hall", "at": { "lat": 6.51925, "lon": 3.3935 }, "pro": "seyi-a", "from": { "lat": 6.5165, "lon": 3.3885 } },
+  { "id": "afe-babalola", "name": "Afe Babalola Hall", "at": { "lat": 6.51852, "lon": 3.39682 }, "pro": "blessing-o", "from": { "lat": 6.5135, "lon": 3.3905 } },
+  { "id": "senate", "name": "Senate Building", "at": { "lat": 6.51961, "lon": 3.39885 }, "pro": "chidi-n", "from": { "lat": 6.5128, "lon": 3.3935 } },
+  { "id": "ransome-kuti", "name": "Ransome Kuti Road", "street": "Ransome Kuti Road", "pro": "kemi-l", "from": { "lat": 6.518, "lon": 3.3985 } },
+  { "id": "akingola", "name": "Erastus Akingola Hall", "at": { "lat": 6.51739, "lon": 3.3978 }, "pro": "musa-i", "from": { "lat": 6.5185, "lon": 3.3895 } }
+]
