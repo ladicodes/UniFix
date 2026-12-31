@@ -33,14 +33,14 @@ Related documents:
 |---|---|---|
 | FixMe PRD (MVP 1.0, Sept 2026) | `~/Documents/fixme-v1/Fixme-v1/prd.md` (outside this repo) | Requirements background only. No FixMe code is reused. |
 | Onboarding brief (Nov 2026) | Ladipo's onboarding prompt | The authoritative current scope: university-first, Stellar escrow, chat, disputes, reviews. |
-| Victor's frontend | `frontend/` (Next.js 16) | Defines the API shapes the frontend already calls (`frontend/src/lib/api/live.ts`, `contract.ts`, `types.ts`). |
+| Victor's frontend | `frontend/` (Vite + React) | Defines the API shapes the frontend already calls (`frontend/src/lib/api/live.ts`, `contract.ts`, `types.ts`). |
 
 The frontend README says routes come from "PRD section 10". Section 10 of the FixMe PRD is "Repair Request Page", so the frontend was built against a different "Handi" PRD that is not in the workspace. Where the frontend and the brief disagree, this plan follows the brief and lists each change Victor needs in [API_CONTRACT.md §13](API_CONTRACT.md#13-changes-the-frontend-needs).
 
 ## 2. System overview
 
 ```
- Browser (Next.js, Freighter wallet)
+ Browser (React, Freighter wallet)
    │  HTTPS REST /api/v1/*         WSS /api/v1/ws/*
    ▼
  ┌──────────────────────── UniFix API (FastAPI, one process) ────────────────────────┐
@@ -196,7 +196,7 @@ Each module has the same files, and only the ones it needs:
   2. The custom header `X-CSRF-Protection: 1` is required. It forces a CORS preflight, which only allowlisted origins pass.
   3. The cookie is `SameSite=Strict`.
 - **CORS:** an explicit origin list and `allow_credentials=true`. A wildcard origin is a startup error. `X-CSRF-Protection` is in the allowed headers.
-- **Deployment constraint:** the frontend and API must be same-site (`app.<domain>` + `api.<domain>`, or a Next.js rewrite proxy). `*.vercel.app` previews are cross-site.
+- **Deployment constraint:** the frontend and API must be same-site (`app.<domain>` + `api.<domain>`, or a rewrite proxy at the host). `*.vercel.app` previews are cross-site.
 - **Rotation with reuse detection.** Every refresh issues a new cookie and marks the old token used. Presenting a used token revokes the entire session family. This is how a stolen token is detected.
 - **Multi-tab race grace:** a token rotated less than 30 s ago, whose successor is unused, returns `409 REFRESH_RACE` and is not treated as reuse. The client retries with the cookie jar's newer cookie, and refreshes are serialised across tabs with the Web Locks API.
 - Full frontend flow: API_CONTRACT §4.
@@ -211,7 +211,7 @@ Each module has the same files, and only the ones it needs:
 
 ## 7. API conventions (summary — full detail in API_CONTRACT.md)
 
-- Base path `/api/v1`. The frontend sets `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`, so its existing relative paths keep working.
+- Base path `/api/v1`. The frontend sets `VITE_API_URL=http://localhost:8000/api/v1`, so its existing relative paths keep working.
 - **snake_case for every field and query parameter.** Pydantic field names are the wire names: no alias generators, and `extra="forbid"`, so a misspelled or camelCase field returns 422 instead of being silently dropped. Enum values are `UPPER_SNAKE_CASE`. The frontend's required changes are in API_CONTRACT §13.
 - Errors: `{"detail": "...", "code": "MACHINE_CODE", "request_id": "...", "errors": [...]}`. `detail` is always a string.
 - Lists return a JSON array. Pagination uses `limit`/`offset` (or `before` cursors for messages), with `X-Total-Count` and `X-Next-Offset` headers.

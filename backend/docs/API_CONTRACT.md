@@ -29,7 +29,7 @@ Revision 2 changes:
 | WebSocket base | `ws://localhost:8000/api/v1` | `wss://api.<domain>/api/v1` |
 | Frontend origin | `http://localhost:3000` | `https://app.<domain>` |
 
-**Same-site requirement.** The refresh cookie is `SameSite=Strict`, so the frontend and API must share a registrable domain: e.g. `app.unifix.ng` + `api.unifix.ng`, or the API proxied under the frontend origin via a Next.js rewrite. `localhost:3000` and `localhost:8000` are same-site.
+**Same-site requirement.** The refresh cookie is `SameSite=Strict`, so the frontend and API must share a registrable domain: e.g. `app.unifix.ng` + `api.unifix.ng`, or the API proxied under the frontend origin via a rewrite at the host. `localhost:3000` and `localhost:8000` are same-site.
 
 `*.vercel.app` preview URLs are **cross-site** to any other domain, because `vercel.app` is on the Public Suffix List. Previews must either use the rewrite proxy or a custom preview domain.
 
@@ -524,7 +524,7 @@ brew services start postgresql@16
 uv run alembic upgrade head && uv run python -m app.cli seed
 uv run python -m app.cli create-admin --email ops@unifix.local
 uv run uvicorn app.main:app --reload --port 8000
-cd ../frontend && NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev   # same-site on localhost
+cd ../frontend && VITE_API_URL=http://localhost:8000/api/v1 npm run dev   # same-site on localhost
 ```
 
 ## 13. Frontend integration changes
@@ -539,7 +539,7 @@ Nothing here affects demo mode (`src/lib/api/demo.ts`).
 
 | # | Area | Frontend today (file:line) | Required change | Issue |
 |---|---|---|---|---|
-| F1 | Base URL | `NEXT_PUBLIC_API_URL=http://localhost:8000` (README) | Append `/api/v1` | 1 |
+| F1 | Base URL | `VITE_API_URL=http://localhost:8000` (README) | Append `/api/v1` | 1 |
 | F2 | Session tokens *(rev 2)* | Token in `localStorage` under `handi-token` (`lib/api/live.ts:11,24,69,77,81`) | Remove localStorage. Keep `access_token` in memory. Call `/auth/refresh` on app load. Use `credentials: "include"` and `X-CSRF-Protection: 1` on login/register/refresh/logout. Single-flight refresh on 401 (Web Locks). Retry on `409 REFRESH_RACE`. Deploy same-site (§1) | 1 |
 | F3 | Idempotency keys | New key per call (`live.ts:30–39`) | One key per user action, reused on retry | 3 |
 | F4 | Categories | Hardcoded `CategoryId` union of 8 trades (`lib/types.ts:8`) | Load `GET /categories`; treat slugs as data | 2 |

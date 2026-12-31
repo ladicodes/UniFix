@@ -35,7 +35,7 @@ uv run uvicorn --factory app.main:app_factory --reload --port 8000
 ```
 
 - Swagger UI: http://localhost:8000/api/v1/docs
-- The frontend uses `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`. `localhost:3000` and `localhost:8000` are same-site, so the refresh cookie works locally with `COOKIE_SECURE=false`.
+- The frontend uses `VITE_API_URL=http://localhost:8000/api/v1`. `localhost:3000` and `localhost:8000` are same-site, so the refresh cookie works locally with `COOKIE_SECURE=false`.
 - Alembic reads `DATABASE_URL` from the process environment, so export it first, e.g. `export $(grep ^DATABASE_URL .env)`.
 - With `EMAIL_BACKEND=console`, verification and reset links are printed to the server log (development/test only).
 

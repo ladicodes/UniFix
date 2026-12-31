@@ -13,7 +13,7 @@ This guide covers what is **implemented and tested** after Batch 1 (Issues #1, #
 cd backend && uv sync && cp .env.example .env        # set DATABASE_URL, TEST_DATABASE_URL, JWT_SECRET
 uv run alembic upgrade head && uv run python -m app.cli seed
 uv run uvicorn --factory app.main:app_factory --reload --port 8000
-cd ../frontend && NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run dev
+cd ../frontend && VITE_API_URL=http://localhost:8000/api/v1 npm run dev
 ```
 
 Keep `CORS_ORIGINS=http://localhost:3000` and `COOKIE_SECURE=false` locally. `localhost:3000` and `localhost:8000` are same-site, so the refresh cookie works.
