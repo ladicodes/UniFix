@@ -1,0 +1,59 @@
+name: mobile
+
+on:
+  push:
+    paths: ["mobile/**", "frontend/src/lib/**", "frontend/src/components/home/city.json", ".github/workflows/mobile.yml"]
+  pull_request:
+    paths: ["mobile/**", "frontend/src/lib/**", "frontend/src/components/home/city.json", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run typecheck
+      - name: Make the Android project
+        run: npx expo prebuild --platform android --no-install
+      # After the Android project exists, because the cache is keyed on its files.
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Build the APK
+        working-directory: mobile/android
+        # Phones only; the other two kinds are for emulators.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Name it
+        run: cp android/app/build/outputs/apk/release/app-release.apk UniFix.apk && ls -lh UniFix.apk
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: UniFix.apk
+          path: mobile/UniFix.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
