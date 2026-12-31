@@ -51,7 +51,7 @@ const ROOM = {
 const server = createServer((q, a) => {
   const file = /^\/(kit|room|shelf|board|counter)\.js$/.test(q.url) ? join(import.meta.dirname, q.url) : q.url.startsWith("/addons/") ? join(three, "examples/jsm", q.url.slice(8)) : /^\/three\.[a-z.]+$/.test(q.url) ? join(three, "build", q.url) : null;
   a.writeHead(file || /^\/(\?\w+)?$/.test(q.url) ? 200 : 404, { "content-type": file ? "text/javascript" : "text/html" });
-  a.end(file ? readFileSync(file) : `<!doctype html><script type="importmap">{"imports":{"three":"/three.module.js"}}</script><script type="module" src="/${{ things: "counter" }[q.url.slice(2)] || q.url.slice(2) || "room"}.js"></script>`);
+  a.end(file ? readFileSync(file) : `<!doctype html><script type="importmap">{"imports":{"three":"/three.module.js"}}</script><script type="module" src="/${{ things: "counter", home: "counter" }[q.url.slice(2)] || q.url.slice(2) || "room"}.js"></script>`);
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const b = await puppeteer.launch({ timeout: 120000, executablePath: chrome, protocolTimeout: 600000, args: ["--no-sandbox", "--ignore-gpu-blocklist", "--use-angle=gl-egl"] });
@@ -94,7 +94,7 @@ for (const [id, l] of Object.entries(ROOM)) {
   const [x, y, w, h] = l.box;
   await film(id, { ...l, still: process.env.TASTE }, { x, y, w, h, k: l.k * +size }, Math.hypot(w, h) / 5.9 + 45 + (l.more ?? 0));
 }
-for (const [id, w, h] of [["shelf", 1800, 1700], ["board", 2400, 1500], ["counter", 3840, 960]]) {
+for (const [id, w, h] of [["shelf", 1800, 1700], ["board", 2400, 1500], ["counter", 3840, 960], ["home", 3840, 960]]) {
   if (only !== "all" && !only.split(",").includes(id)) continue;
   await page.goto(`http://127.0.0.1:${server.address().port}/?${id}`);
   await page.waitForFunction("window.shoot", { timeout: 120000 });

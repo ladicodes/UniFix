@@ -38,14 +38,16 @@ export function Repairer() {
         end={
           <button type="button" role="switch" aria-checked={open} aria-label="Taking new jobs" onClick={() => setOpen(!open)} className={cn("shop-sign", !open && "shut")}>
             <span aria-hidden className="shop-board">
-              <span>
-                Open
-                <small>Taking new jobs</small>
-              </span>
-              <span>
-                Closed
-                <small>Not taking jobs</small>
-              </span>
+              {[["Open", "Taking new jobs"], ["Closed", "Not taking jobs"]].map(([word, means]) => (
+                <span key={word}>
+                  {word}
+                  <small>{means}</small>
+                </span>
+              ))}
+            </span>
+            <span aria-hidden className="shop-switch">
+              <i />
+              {open ? "Tap to close" : "Tap to open"}
             </span>
           </button>
         }

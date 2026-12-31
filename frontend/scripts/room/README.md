@@ -1,6 +1,6 @@
 # The room, the shelf, the board and the counter
 
-`room.js` is the hostel room on the home page, with one broken thing for each trade. `shelf.js` is the repair shop shelf behind sign in and sign up. `board.js` is the noticeboard on Post a job. Everything in them is modelled in code; `counter.js` is the dashboard's counter, and the ten things that stand on it (`things`). `kit.js` holds what they share.
+`room.js` is the hostel room on the home page, with one broken thing for each trade. `shelf.js` is the repair shop shelf behind sign in and sign up. `board.js` is the noticeboard on Post a job. Everything in them is modelled in code; `counter.js` is the dashboard's counter (`counter` for repairers, with tools on the wall; `home` for customers, with none), and the ten things that stand on it (`things`). `kit.js` holds what they share.
 
 ```bash
 npm i --prefix /tmp/shot puppeteer-core

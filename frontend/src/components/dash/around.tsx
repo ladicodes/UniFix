@@ -350,17 +350,30 @@ function Ground({ you, pins, on, place, over, onPick }: { you: { name: string; a
       const [a, b] = [...fingers.values()];
       return a && b ? { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 } : null;
     };
+    let start: [number, number] = [0, 0];
+    let held = false;
+    let last = { t: 0, x: 0, y: 0 };
+    const grab = () => {
+      held = true;
+      for (const id of fingers.keys()) el.setPointerCapture(id);
+    };
     const down = (e: PointerEvent) => {
-      if ((e.target as Element).closest("button, a")) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       gsap.killTweensOf(cam.current);
-      el.setPointerCapture(e.pointerId);
+      if (!fingers.size) start = at(e);
       fingers.set(e.pointerId, at(e));
+      // A finger may land on a pin. It's still a tap until it moves or a second finger joins.
+      if (fingers.size > 1) grab();
       gap = spread()?.gap ?? 0;
     };
     const drag = (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
       if (!was) return;
       const is = at(e);
+      if (!held) {
+        if (Math.hypot(is[0] - start[0], is[1] - start[1]) < 6) return;
+        grab();
+      }
       fingers.set(e.pointerId, is);
       const two = spread();
       move((is[0] - was[0]) / fingers.size, (is[1] - was[1]) / fingers.size);
@@ -369,9 +382,35 @@ function Ground({ you, pins, on, place, over, onPick }: { you: { name: string; a
       look();
     };
     const up = (e: PointerEvent) => {
-      fingers.delete(e.pointerId);
-      gap = 0;
+      const tapped = fingers.delete(e.pointerId) && !held && e.type === "pointerup" && e.pointerType === "touch";
+      gap = spread()?.gap ?? 0;
+      if (!fingers.size) held = false;
+      if (!tapped || (e.target as Element).closest("button, a")) return;
+      // Two quick taps zoom in where you tapped.
+      const [x, y] = at(e);
+      if (e.timeStamp - last.t < 320 && Math.hypot(x - last.x, y - last.y) < 30) {
+        const from = { k: cam.current.k };
+        const to = Math.min(MOST, from.k * 1.8);
+        if (matchMedia(MOTION_OK).matches) gsap.to(from, { k: to, duration: 0.45, ease: "power2.out", onUpdate: () => zoom(from.k / cam.current.k, x, y) });
+        else zoom(to / from.k, x, y);
+        last = { t: 0, x: 0, y: 0 };
+      } else last = { t: e.timeStamp, x, y };
     };
+    // Safari on a Mac reports a trackpad pinch this way.
+    let was = 1;
+    const pinch = (e: Event) => {
+      e.preventDefault();
+      if (fingers.size) return;
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      if (e.type === "gesturechange") {
+        const r = el.getBoundingClientRect();
+        zoom(g.scale / was, g.clientX - r.left, g.clientY - r.top);
+      }
+      was = g.scale;
+    };
+    // A pinch over the list beside the map shouldn't blow up the whole page.
+    const page = el.parentElement!;
+    const keep = (e: WheelEvent) => e.ctrlKey && e.preventDefault();
     const wheel = (e: WheelEvent) => {
       // On a phone-sized page the wheel scrolls the page, unless it's a pinch.
       if (!inset() && !e.ctrlKey) return;
@@ -394,6 +433,9 @@ function Ground({ you, pins, on, place, over, onPick }: { you: { name: string; a
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
+    page.addEventListener("wheel", keep, { passive: false });
+    el.addEventListener("gesturestart", pinch);
+    el.addEventListener("gesturechange", pinch);
     el.addEventListener("keydown", key);
     const size = new ResizeObserver(look);
     const c = cam.current;
@@ -408,6 +450,9 @@ function Ground({ you, pins, on, place, over, onPick }: { you: { name: string; a
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
+      page.removeEventListener("wheel", keep);
+      el.removeEventListener("gesturestart", pinch);
+      el.removeEventListener("gesturechange", pinch);
       el.removeEventListener("keydown", key);
     };
   }, []);

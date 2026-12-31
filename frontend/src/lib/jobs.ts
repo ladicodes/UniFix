@@ -13,6 +13,8 @@ export interface Message {
   voice?: string;
   /** A picture you added, as a local address. */
   photo?: string;
+  /** A call you made. No length means nobody picked up. */
+  call?: { video: boolean; length?: string };
   /** `quote` is the price card; the photos are of the phone in the job. */
   kind?: "quote" | "photo-before" | "photo-after";
 }

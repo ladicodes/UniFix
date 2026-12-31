@@ -1,6 +1,9 @@
+import { Bell, ChevronRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "@/components/link";
 import type { TradeSlug } from "@/lib/campus";
+import { markRead, useDesk } from "@/lib/desk";
+import { useNews, useSide } from "@/lib/news";
 import { cn, money } from "@/lib/format";
 import { Thing as Picture } from "./object";
 
@@ -18,8 +21,39 @@ export interface Thing {
 
 const levelOf = (held: number) => (held === 0 ? 0 : held < 15000 ? 1 : held < 30000 ? 2 : 3);
 
+/** What's new, up on the wall. Nothing hangs there once you've read it all. */
+function NewsBar() {
+  const { read } = useDesk();
+  const news = useNews().filter((n) => !read.includes(n.id));
+  if (!news.length) return null;
+  return (
+    <section aria-label="New alerts" className="wall-news">
+      <Link href="/dashboard/alerts" className="wall-news-top">
+        <Bell aria-hidden className="size-4.5" />
+        {news.length} new {news.length === 1 ? "alert" : "alerts"}
+        <span className="ml-auto underline decoration-1 underline-offset-4">See all</span>
+      </Link>
+      <ul>
+        {news.slice(0, 2).map((n) => (
+          <li key={n.id}>
+            <Link href={n.href} onClick={() => markRead([n.id])}>
+              <img alt="" src={`/room/thing-${n.trade}${n.fixed ? "-fixed" : ""}-small.avif`} width={180} height={180} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{n.title}</span>
+                <span className="block truncate text-sm text-muted">{n.when}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** A repair counter with your real things standing on it, each with its paper tag over the edge. */
 export function Counter({ things, picked, onPick, note, end, held, dark }: { things: Thing[]; picked?: string; onPick: (id: string) => void; note: React.ReactNode; end?: React.ReactNode; held: number; dark?: boolean }) {
+  const wall = useSide() === "repairer" ? "counter" : "home";
   const row = useRef<HTMLUListElement>(null);
   const first = useRef(true);
   // On phones the counter scrolls sideways, so what's picked is brought to the middle.
@@ -30,11 +64,12 @@ export function Counter({ things, picked, onPick, note, end, held, dark }: { thi
   }, [picked]);
   return (
     <div className={cn("counter", dark && "dark")}>
-      <img alt="" src="/room/counter.avif" srcSet="/room/counter-small.avif 1920w, /room/counter.avif 3840w" sizes="(min-width: 120rem) 100vw, 1920px" className="counter-wall" />
+      <img alt="" src={`/room/${wall}.avif`} srcSet={`/room/${wall}-small.avif 1920w, /room/${wall}.avif 3840w`} sizes="(min-width: 120rem) 100vw, 1920px" className="counter-wall" />
       <div className="counter-note">
         <i aria-hidden className="board-pin blue" />
         {note}
       </div>
+      <NewsBar />
       <ul ref={row} className="counter-row">
         <li className="counter-cash" style={{ "--i": things.length } as React.CSSProperties}>
           <Link href="/dashboard/money" className="counter-thing">

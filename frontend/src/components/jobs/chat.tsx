@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, ImagePlus } from "lucide-react";
+import { ArrowUp, ChevronLeft, ImagePlus, Phone, Video } from "lucide-react";
 import { Cash } from "@/components/dash/box";
 import { Receipt } from "@/components/dash/parts";
+import { startCall, type Who } from "@/lib/call";
 import type { TradeSlug } from "@/lib/campus";
 import { cn, initials, money } from "@/lib/format";
 import { isHeld, totalOf, updateJob, type Job, type Message } from "@/lib/jobs";
@@ -18,11 +19,11 @@ interface Shell {
 
 /** The chat for one job. The price sits in it as a receipt, so what was agreed is next to what was said. */
 export const Chat = ({ job, onAccept, ...rest }: { job: Job; onAccept: () => void } & Shell) => (
-  <Talk person={job.person} about={job.record} trade={job.trade} messages={job.messages} onSay={(m) => updateJob(job.id, (j) => ({ messages: [...j.messages, m] }))} quote={<Quote job={job} onAccept={onAccept} />} {...rest} />
+  <Talk who={{ id: job.id, side: "job", person: job.person, about: job.what, trade: job.trade, fixed: job.stage === "finished" || job.stage === "released" }} person={job.person} about={job.record} trade={job.trade} messages={job.messages} onSay={(m) => updateJob(job.id, (j) => ({ messages: [...j.messages, m] }))} quote={<Quote job={job} onAccept={onAccept} />} {...rest} />
 );
 
 /** A conversation with one person. */
-export function Talk({ person, about, trade, messages, onSay, quote, open, className, back, bar, quick }: { person: string; about: string; trade: TradeSlug; messages: Message[]; onSay: (m: Message) => void; quote?: React.ReactNode } & Shell) {
+export function Talk({ who, person, about, trade, messages, onSay, quote, open, className, back, bar, quick }: { who: Who; person: string; about: string; trade: TradeSlug; messages: Message[]; onSay: (m: Message) => void; quote?: React.ReactNode } & Shell) {
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLOListElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -40,10 +41,16 @@ export function Talk({ person, about, trade, messages, onSay, quote, open, class
           </button>
         )}
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white">{initials(person)}</span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg leading-tight font-medium">{person}</h2>
           <p className="truncate text-muted">{about}</p>
         </div>
+        <button type="button" onClick={() => startCall(who, false)} aria-label={`Call ${name}`} className="round-key">
+          <Phone aria-hidden className="size-4.5" />
+        </button>
+        <button type="button" onClick={() => startCall(who, true)} aria-label={`Video call ${name}`} className="round-key">
+          <Video aria-hidden className="size-5" />
+        </button>
       </header>
       {bar}
       <ol ref={log} tabIndex={0} aria-label="Messages" className="chat-log flex min-h-0 flex-1 flex-col overflow-y-auto p-4 focus-visible:-outline-offset-3 md:p-5">
@@ -58,6 +65,15 @@ export function Talk({ person, about, trade, messages, onSay, quote, open, class
               {day && <p className="chat-day">{day}</p>}
               <span className="sr-only">{own ? "You" : name}</span>
               {m.kind === "quote" && quote}
+              {m.call && (
+                <button type="button" onClick={() => startCall(who, m.call!.video)} className="chat-call">
+                  <span aria-hidden className="round-key">{m.call.video ? <Video className="size-5" /> : <Phone className="size-4.5" />}</span>
+                  <span>
+                    <span className="block font-medium">{m.call.video ? "Video call" : "Voice call"}</span>
+                    <span className="block text-sm text-muted">{m.call.length ?? "No answer"}. Call again</span>
+                  </span>
+                </button>
+              )}
               {(m.kind === "photo-before" || m.kind === "photo-after") && (
                 <div className="stage chat-photo">
                   <img alt={m.kind === "photo-after" ? "Photo of it fixed" : "Photo of it broken"} src={`/room/thing-${trade}${m.kind === "photo-after" ? "-fixed" : ""}.avif`} width={720} height={720} />

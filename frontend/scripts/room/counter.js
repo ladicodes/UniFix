@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from "/addons/geometries/RoundedBoxGeometry.js";
 import { scene, rnd, mat, put, box, rod, pipe, lathe, group, paint, crumple, wood, woodDark, woodPale, chrome, steel, white, black, ceramic, face, slab, open } from "/kit.js";
 
 const alone = location.search === "?things";
+/** The same counter in a customer's own room: no tools, just the things people keep on a wall. */
+const home = location.search === "?home";
 const [W, H] = alone ? [900, 900] : [3840, 960];
 const aim = alone ? new T.Vector3(0, 46, 0) : new T.Vector3(0, 43, 0);
 const tall = alone ? 128 : 150;
@@ -198,8 +200,11 @@ if (alone) {
   // ---- Pegboard wall
   const peg = paint(512, 512, (x) => { x.fillStyle = "#d3def8"; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 2500; i++) { x.fillStyle = `rgb(${190 + rnd() * 40} ${200 + rnd() * 30} 235 / .16)`; x.fillRect(rnd() * 512, rnd() * 512, 3, 1); } for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const [a, b] = [32 + i * 64, 32 + j * 64]; x.fillStyle = "#fff"; x.beginPath(); x.arc(a, b + 1.6, 6.4, 0, 7); x.fill(); x.fillStyle = "#8b97b8"; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill(); x.fillStyle = "#59668c"; x.beginPath(); x.arc(a, b - 1.4, 4.6, 0, 7); x.fill(); } });
   peg.repeat.set(20, 5);
-  put(new T.PlaneGeometry(800, 200), mat("#ffffff", { map: peg, roughness: 0.8 }), 0, 70, -30);
-  for (const x of [-200, 0, 200]) box(0.5, 200, 0.3, x, -30, -30, mat("#b6c1dc"), 0.1);
+  if (home) {
+    put(new T.PlaneGeometry(800, 200), mat("#e6ecfb", { roughness: 0.95 }), 0, 70, -30);
+    box(800, 9, 1.6, 0, 0, -29.4, white, 0.4);
+  } else put(new T.PlaneGeometry(800, 200), mat("#ffffff", { map: peg, roughness: 0.8 }), 0, 70, -30);
+  if (!home) for (const x of [-200, 0, 200]) box(0.5, 200, 0.3, x, -30, -30, mat("#b6c1dc"), 0.1);
   // ---- Counter: a worn wooden top over painted drawers
   const top = wood.clone(); top.map = wood.map.clone(); top.map.rotation = 1.571; top.map.repeat.set(1, 3.5); top.map.needsUpdate = true;
   box(800, 7, 84, 0, -7, 4, top, 1.4);
@@ -208,6 +213,37 @@ if (alone) {
   box(800, 60, 2, 0, -67, 35, mat("#1f3590"), 0.1);
   // Scratches and dropped solder
   for (let i = 0; i < 26; i++) { const s = put(new T.PlaneGeometry(3 + rnd() * 12, 0.25).rotateX(-1.571), mat("#8a5c38", { transparent: true, opacity: 0.55 }), (rnd() - 0.5) * 620, 0.03, -20 + rnd() * 58); s.rotation.y = (rnd() - 0.5) * 0.9; s.castShadow = false; }
+  if (home) {
+    // Your note hangs on the left and your alerts on the right, so those parts of the wall stay plain.
+    const Z = -29;
+    { // Window: louvres, a bit of sky, and curtains
+      const g = group(-41, 53, Z); const sky = paint(256, 256, (x) => { const s = x.createLinearGradient(0, 0, 0, 256); s.addColorStop(0, "#7fb2ee"); s.addColorStop(1, "#dcecfb"); x.fillStyle = s; x.fillRect(0, 0, 256, 256); x.fillStyle = "rgb(255 255 255 / .8)"; for (const [a, b, q] of [[70, 80, 26], [98, 72, 34], [130, 84, 24], [190, 150, 20], [212, 146, 26]]) { x.beginPath(); x.ellipse(a, b, q * 1.5, q * 0.6, 0, 0, 7); x.fill(); } });
+      const glass = put(new T.PlaneGeometry(82, 54), new T.MeshBasicMaterial({ map: sky }), 0, 27, 0.4, g); glass.castShadow = false;
+      for (const [w, h, x, y] of [[90, 4, 0, -4], [90, 4, 0, 54], [4, 62, -43, -4], [4, 62, 43, -4], [2.6, 54, 0, 0]]) box(w, h, 4, x, y, 2, white, 0.6, g);
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const l = box(38, 7.6, 0.4, s * 20.6, 1 + i * 8.8, 2.6, mat("#e4f0ff", { roughness: 0.08, transparent: true, opacity: 0.34, envMapIntensity: 4 }), 0.1, g); l.rotation.x = -0.5; }
+      rod(1, 118, 0, 0, 7, steel, g).rotation.z = 1.571; g.children.at(-1).position.y = 61;
+      for (const s of [-1, 1]) { const w = 17, cloth = new T.PlaneGeometry(w, 68, 70, 8), v = cloth.attributes.position; for (let i = 0; i < v.count; i++) v.setZ(i, Math.sin(v.getX(i) * 2.1) * 1.5 * (1.1 - v.getY(i) / 110)); cloth.computeVertexNormals(); put(cloth, mat("#4a6bea", { roughness: 0.9 }), s * 50, 27, 7.4, g); }
+    }
+    const frame = (x, y, w, h, m, art) => { const g = group(x, y, Z); box(w, h, 2, 0, 0, 0.6, m, 0.5, g); put(new T.PlaneGeometry(w - 3, h - 3), mat("#ffffff", { map: paint(400, Math.round((400 * (h - 3)) / (w - 3)), art), roughness: 0.6 }), 0, h / 2, 1.8, g).castShadow = false; };
+    // A print: hills and a sun
+    frame(-276, 60, 34, 44, woodPale, (x, w, h) => { x.fillStyle = "#f6f1e4"; x.fillRect(0, 0, w, h); x.fillStyle = "#e8b04a"; x.beginPath(); x.arc(w * 0.62, h * 0.34, 58, 0, 7); x.fill(); for (const [c, y, a] of [["#8fa7f7", 0.56, 34], ["#2f54eb", 0.68, 26], ["#16235c", 0.82, 20]]) { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= w; i += 8) x.lineTo(i, h * y + Math.sin(i / 62 + y * 20) * a); x.lineTo(w, h); x.fill(); } });
+    { // Clock
+      const g = group(270, 80, Z); put(new T.CylinderGeometry(13, 13, 3, 70).rotateX(1.571), blue, 0, 0, 2, g); put(new T.CircleGeometry(11.4, 60), white, 0, 0, 3.7, g).castShadow = false;
+      for (let i = 0; i < 12; i++) { const m = put(new T.PlaneGeometry(i % 3 ? 0.6 : 1, i % 3 ? 1.6 : 2.6), black, Math.sin((i / 12) * TAU) * 9.4, Math.cos((i / 12) * TAU) * 9.4, 3.9, g); m.rotation.z = (-i / 12) * TAU; m.castShadow = false; }
+      for (const [a, l, w] of [[-0.86, 5.6, 1.1], [0.96, 8.2, 0.8]]) { const m = box(w, l, 0.4, 0, 0, 4.4, black, 0.15, g); m.geometry.translate(0, l / 2, 0); m.position.y = 0; m.rotation.z = a; }
+      put(new T.SphereGeometry(0.9, 20, 16), red, 0, 0, 4.8, g);
+    }
+    { // A shelf: books and a plant
+      const g = group(39, 64, -23); box(40, 2.6, 13, 0, 0, 0, wood, 0.5, g); for (const s of [-14, 14]) box(1.6, 8, 10, s, -8, -1, steel, 0.4, g);
+      let x = -18; for (const [w, h, m] of [[4, 22, blue], [5.4, 19, white], [3.6, 24, navy], [4.4, 20, yellow]]) { box(w, h, 10, x + w / 2, 2.6, 0, m, 0.5, g); x += w + 0.3; }
+      lathe([[0, 0], [5.4, 0], [6.8, 11], [6.2, 11], [5.6, 9.4], [0, 9.4]], ceramic, 9, 2.6, 0, g);
+      for (let i = 0; i < 15; i++) { const a = (i / 15) * TAU, t = 7 + (i % 4) * 3; const leaf = put(slab(face([[0, 0], [1.7, 5], [1.5, 9], [0, 14], [-1.5, 9], [-1.7, 5]]), 0.15), mat(["#7d9a86", "#5f7f74", "#94ad97"][i % 3], { roughness: 0.6 }), 9, 11, 0, g); leaf.scale.setScalar(0.55 + t / 22); leaf.rotation.set(Math.cos(a) * 0.5, a, Math.sin(a) * 0.75); }
+    }
+    { // Photos on a string
+      pipe([[-172, 85, Z + 1], [-138, 79, Z + 1], [-104, 85, Z + 1]], 0.25, mat("#8a7a5c")); const shades = [["#a9c4f5", "#2f54eb"], ["#f1d9b0", "#d9785c"], ["#c9d6ff", "#16235c"]];
+      shades.forEach(([a, b], i) => { const x = -159 + i * 21, y = 81.5 - Math.sin(((i + 0.6) / 3.2) * Math.PI) * 2, g = group(x, y, Z + 1.4); g.rotation.z = (i % 2 ? 1 : -1) * 0.05; box(15, 18, 0.3, 0, -18, 0, white, 0.1, g); put(new T.PlaneGeometry(12.6, 12), mat("#ffffff", { map: paint(200, 190, (c, w, h) => { c.fillStyle = a; c.fillRect(0, 0, w, h); c.fillStyle = b; c.beginPath(); c.moveTo(0, h); c.lineTo(w * 0.3, h * (0.4 + (i % 3) * 0.1)); c.lineTo(w * 0.55, h * 0.72); c.lineTo(w * 0.75, h * 0.5); c.lineTo(w, h * 0.8); c.lineTo(w, h); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(w * 0.76, h * 0.24, 17, 0, 7); c.fill(); }) }), 0, -7.6, 0.3, g).castShadow = false; box(1.4, 4, 1.4, 0, -1.6, 0.5, woodPale, 0.3, g); });
+    }
+  } else {
   // ---- Tools, each on its hook
   const Z = -27, tools = new Set(scene.children);
   const hook = (x, y) => pipe([[x, y, -30], [x, y, -25], [x, y + 1.6, -24]], 0.45, chrome, scene, 12);
@@ -233,6 +269,7 @@ if (alone) {
   for (const o of scene.children) if (!tools.has(o)) o.position.y -= 9;
   // Jars of small parts against the wall, out at the ends
   for (const [x, c] of [[-306, "#d9785c"], [-286, "#e8b04a"], [286, "#7f95c9"], [306, "#d9785c"]]) { lathe([[0, 0], [7.6, 0], [8, 1], [8, 15], [6.6, 18], [6.6, 19]], mat("#e8f1fb", { roughness: 0.05, transparent: true, opacity: 0.38, envMapIntensity: 5 }), x, 0, -18); rod(7.2, 3.4, x, 18.6, -18, blue); for (let i = 0; i < 46; i++) { const a = rnd() * 6.3, r = rnd() * 6; const b = put(new T.CylinderGeometry(1, 1, 1.2, 8), i % 3 ? steel : mat(c), x + Math.cos(a) * r, 1.4 + rnd() * 10, -18 + Math.sin(a) * r); b.rotation.set(rnd() * 3, rnd() * 3, 0); } }
+  }
 }
 
 let ground;

@@ -14,8 +14,8 @@ const PEOPLE: Record<string, Spot> = {
   "joy-p": along(2, 0.16), "kemi-l": along(3, 0.93), "rasheed-b": along(3, 0.62), "musa-i": along(4, 0.2), "femi-g": along(4, 0.55),
 };
 export const spotOf = (pro: CampusPro) => PEOPLE[pro.id];
-/** Where the jobs in ./shop are. */
-export const JOB_SPOTS: Record<string, Spot> = { hinge: along(1, 0.95), fan: along(0, 0.95), redmi: along(2, 0.8), a1: along(4, 0.85), a2: along(1, 0.12), a3: along(3, 0.8) };
+/** Where the jobs in ./shop are, and the one repairer in ./jobs who isn't in ./campus. */
+export const JOB_SPOTS: Record<string, Spot> = { hinge: along(1, 0.95), fan: along(0, 0.95), redmi: along(2, 0.8), a1: along(4, 0.85), a2: along(1, 0.12), a3: along(3, 0.8), "laptop-hinge": along(0, 0.62) };
 
 // Undoes the camera in scripts/campus-map/render.mjs, from a place in the picture back to metres on the ground.
 const [W, H, AIM_Y, DIST, SCALE, PITCH] = [map.width, map.height, 1120, 2600, 1.36, (33 * Math.PI) / 180];

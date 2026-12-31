@@ -1,4 +1,4 @@
-import { Heart } from "lucide-react";
+import { ChevronRight, Heart } from "lucide-react";
 import { useState } from "react";
 import { Tag } from "@/components/account/tag";
 import map from "@/components/home/city.json";
@@ -10,47 +10,69 @@ import { useNews, useSide, useThreads } from "@/lib/news";
 import { HALLS, JOB_SPOTS, spotOf, walk, type Spot } from "@/lib/places";
 import { useSession } from "@/lib/session";
 import { useShop } from "@/lib/shop";
-import { MAIN, TEXT } from "./parts";
+import { Thing } from "./object";
+import { MAIN, TEXT, things } from "./parts";
 
-/** What has happened, newest need first. */
+const DO: Record<string, string> = { finished: "Check it", quoted: "See the price", new: "Send a price", agreed: "Start the job", working: "See the job", checking: "See the job", reported: "See the job", released: "See the job" };
+
+/** What has happened. What needs you stands on a bench of its own; the rest is a log. */
 export function Alerts() {
   const news = useNews();
   const { read } = useDesk();
   const fresh = news.filter((n) => !read.includes(n.id));
+  const old = news.filter((n) => read.includes(n.id));
   return (
-    <div className="dash-wrap dash-page max-w-3xl!">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-        <h1 className="text-5xl tracking-[-0.035em]">Alerts</h1>
+    <div className="dash-wrap dash-page alerts">
+      <div className="flex flex-wrap items-center justify-between gap-x-6">
+        <h1 className="text-5xl tracking-[-0.035em]">{fresh.length ? `${things(fresh.length)} to look at` : "You’re all caught up"}</h1>
         {fresh.length > 0 && (
           <button type="button" onClick={() => markRead(news.map((n) => n.id))} className={TEXT}>
             Mark all as read
           </button>
         )}
       </div>
-      {[
-        { title: "New", list: fresh },
-        { title: "Earlier", list: news.filter((n) => !fresh.includes(n)) },
-      ].map(({ title, list }) =>
-        list.length === 0 ? null : (
-          <section key={title} aria-label={title} className="mt-7">
-            <h2 className="text-[15px] text-muted">{title}</h2>
-            <ul className="mt-2 grid gap-2.5">
-              {list.map((n) => (
+      {fresh.length > 0 && (
+        <ul aria-label="New" className="alerts-new">
+          {fresh.map((n) => (
+            <li key={n.id}>
+              <Link href={n.href} onClick={() => markRead([n.id])}>
+                <span className="alerts-says">
+                  <span className="block text-sm text-muted">{n.when}</span>
+                  <span className="mt-1 block text-3xl leading-tight tracking-tight text-balance">{n.title}</span>
+                  <span className="mt-1.5 block text-[15px] text-muted">{n.text}</span>
+                  <span className={cn(MAIN, "mt-5")}>{DO[n.id.split(":")[1]!] ?? "Open"}</span>
+                </span>
+                <Thing trade={n.trade} fixed={n.fixed} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="alerts-low">
+        <section aria-labelledby="earlier" className="panel">
+          <h2 id="earlier" className="text-3xl tracking-tight">Earlier</h2>
+          {old.length ? (
+            <ol className="alerts-log">
+              {old.map((n) => (
                 <li key={n.id}>
-                  <Link href={n.href} onClick={() => markRead([n.id])} className={cn("group flex items-center gap-4 rounded-2xl py-3 pr-5 pl-3 transition-colors", title === "New" ? "bg-[#e4ebff] hover:bg-[#d8e2ff]" : "bg-ground hover:bg-[#e4e9f5]")}>
-                    <img alt="" src={`/room/thing-${n.trade}${n.fixed ? "-fixed" : ""}-small.avif`} width={180} height={180} className="size-18 shrink-0 md:size-20" />
+                  <time>{n.when}</time>
+                  <Link href={n.href}>
+                    <img alt="" src={`/room/thing-${n.trade}${n.fixed ? "-fixed" : ""}-small.avif`} width={180} height={180} />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-medium underline-offset-4 group-hover:underline">{n.title}</span>
+                      <span className="block font-medium">{n.title}</span>
                       <span className="block text-[15px] text-muted">{n.text}</span>
-                      <span className="mt-0.5 block text-[13px] text-muted">{n.when}</span>
                     </span>
+                    <ChevronRight aria-hidden className="size-4.5 shrink-0 text-muted" />
                   </Link>
                 </li>
               ))}
-            </ul>
-          </section>
-        ),
-      )}
+            </ol>
+          ) : (
+            <p className="mt-2 text-[15px] text-muted">Alerts you’ve read will be kept here.</p>
+          )}
+        </section>
+        <Tell />
+      </div>
     </div>
   );
 }
@@ -60,6 +82,44 @@ const TELL = [
   { key: "messages", mine: "Someone messages you", theirs: "Someone messages you", stage: [] },
   { key: "checks", mine: "A job is ready to check", theirs: "Something breaks near you", stage: ["finished", "new"] },
 ] as const;
+
+/** What we tell you about, with the last time each one happened. */
+function Tell() {
+  const fixer = useSide() === "repairer";
+  const { me } = useDesk();
+  const news = useNews();
+  const threads = useThreads();
+  /** The last time each alert would have gone off. */
+  const last = (key: string, stages: readonly string[]) => {
+    if (key === "messages") {
+      const t = threads.find((x) => x.messages.at(-1)?.from === "them" && x.messages.at(-1)?.text);
+      return t && { trade: t.trade, fixed: t.fixed, text: `${t.person.split(" ")[0]}: “${t.messages.at(-1)!.text}”` };
+    }
+    const n = news.find((x) => stages.some((st) => x.id.endsWith(`:${st}`)));
+    return n && { trade: n.trade, fixed: n.fixed, text: n.title };
+  };
+
+  return (
+    <section aria-labelledby="tell" className="panel">
+      <h2 id="tell" className="flex min-h-11 items-center text-3xl tracking-tight">Tell me when</h2>
+      <div className="you-tell">
+        {TELL.map(({ key, mine, theirs, stage }) => {
+          const was = last(key, stage);
+          return (
+            <label key={key}>
+              {was && <img alt="" src={`/room/thing-${was.trade}${was.fixed ? "-fixed" : ""}-small.avif`} width={180} height={180} />}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{fixer ? theirs : mine}</span>
+                {was && <span className="block truncate text-sm text-muted">{was.text}</span>}
+              </span>
+              <input type="checkbox" role="switch" className="switch" checked={me.tell[key]} onChange={(e) => setMe({ tell: { ...me.tell, [key]: e.target.checked } })} />
+            </label>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 /** Your corner of the campus from above. It moves when you do. */
 function Corner({ at, people }: { at: Spot; people: { id: string; trade: TradeSlug; name: string; at: Spot; far: number }[] }) {
@@ -88,8 +148,6 @@ export function You() {
   const user = useSession();
   const fixer = useSide() === "repairer";
   const { me, saved } = useDesk();
-  const news = useNews();
-  const threads = useThreads();
   const { jobs: bench } = useShop();
   // Only what you've changed, so details kept on this device still show up after the page loads.
   const [edits, setEdits] = useState<Partial<Me>>({});
@@ -110,16 +168,6 @@ export function You() {
   const pins = fixer
     ? bench.map((j) => ({ id: j.id, trade: j.trade, name: j.customer, at: JOB_SPOTS[j.id]!, far: walk(you.at, JOB_SPOTS[j.id]!) }))
     : near.filter((p) => p.availability === "now").slice(0, 5).map((p) => ({ id: p.id, trade: p.trade, name: p.name.split(" ")[0]!, at: p.at, far: p.far }));
-
-  /** The last time each alert would have gone off. */
-  const last = (key: string, stages: readonly string[]) => {
-    if (key === "messages") {
-      const t = threads.find((x) => x.messages.at(-1)?.from === "them" && x.messages.at(-1)?.text);
-      return t && { trade: t.trade, fixed: t.fixed, text: `${t.person.split(" ")[0]}: “${t.messages.at(-1)!.text}”` };
-    }
-    const n = news.find((x) => stages.some((st) => x.id.endsWith(`:${st}`)));
-    return n && { trade: n.trade, fixed: n.fixed, text: n.title };
-  };
 
   return (
     <div className="dash-wrap dash-page you">
@@ -220,24 +268,7 @@ export function You() {
           {!fixer && maybe.length > 0 && <p className="mt-4 text-sm text-muted">{people.length ? "A filled heart is someone you saved. The others are free now and closest to you." : "Nobody saved yet. These people are free now and closest to you."}</p>}
         </section>
 
-        <section aria-labelledby="tell" className="panel">
-          <h2 id="tell" className="flex min-h-11 items-center text-3xl tracking-tight">Tell me when</h2>
-          <div className="you-tell">
-            {TELL.map(({ key, mine, theirs, stage }) => {
-              const was = last(key, stage);
-              return (
-                <label key={key}>
-                  {was && <img alt="" src={`/room/thing-${was.trade}${was.fixed ? "-fixed" : ""}-small.avif`} width={180} height={180} />}
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{fixer ? theirs : mine}</span>
-                    {was && <span className="block truncate text-sm text-muted">{was.text}</span>}
-                  </span>
-                  <input type="checkbox" role="switch" className="switch" checked={me.tell[key]} onChange={(e) => setMe({ tell: { ...me.tell, [key]: e.target.checked } })} />
-                </label>
-              );
-            })}
-          </div>
-        </section>
+        <Tell />
       </div>
     </div>
   );

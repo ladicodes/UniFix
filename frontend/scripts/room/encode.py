@@ -49,9 +49,9 @@ def save(name):
     elif name == "shelf":
         im.convert("RGB").save(public / "room/shelf.avif", quality=58, speed=6)
         im.convert("RGB").resize((900, 850), Image.LANCZOS).save(public / "room/shelf-small.avif", quality=55, speed=6)
-    elif name == "counter":
-        im.convert("RGB").save(public / "room/counter.avif", quality=52, speed=6)
-        im.convert("RGB").resize((1920, 480), Image.LANCZOS).save(public / "room/counter-small.avif", quality=52, speed=6)
+    elif name in ("counter", "home"):
+        im.convert("RGB").save(public / f"room/{name}.avif", quality=52, speed=6)
+        im.convert("RGB").resize((1920, 480), Image.LANCZOS).save(public / f"room/{name}-small.avif", quality=52, speed=6)
     elif name.startswith("thing-"):  # see-through, to stand on the counter
         im = soft(im)
         im.save(public / f"room/{name}.avif", quality=58, speed=6)
@@ -65,4 +65,4 @@ def save(name):
         flat.convert("RGB").save(public / f"room/{name}.avif", quality=56, speed=6)
 
 with ThreadPoolExecutor(3) as pool:
-    list(pool.map(save, sys.argv[3:] or ["room", "shelf", "board", "counter", *(f"thing-{s}" for s in spots), *spots, *(d.name for d in src.iterdir() if d.is_dir())]))
+    list(pool.map(save, sys.argv[3:] or ["room", "shelf", "board", "counter", "home", *(f"thing-{s}" for s in spots), *spots, *(d.name for d in src.iterdir() if d.is_dir())]))
