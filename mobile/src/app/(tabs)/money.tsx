@@ -1,15 +1,19 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
 import type { TradeSlug } from "@/lib/campus";
 import { firstName, isHeld, totalOf, useJobs } from "@/lib/jobs";
 import { useSide } from "@/lib/news";
 import { useShop } from "@/lib/shop";
-import { dayOf, DAYS, naira, NOW } from "@/lib/words";
+import { dayOf, naira, NOW } from "@/lib/words";
+import { useBar } from "@/parts/bar";
+import { Torn } from "@/parts/receipt";
 import { Week } from "@/parts/week";
 import { C } from "@/theme";
-import { Cash, Panel, Pills, Press, T, Thing } from "@/ui";
+import { Cash, Pills, Press, T, Thing, thud, tick } from "@/ui";
 
 type State = "Held" | "To pay" | "Paid" | "Paid out";
 interface Row {
@@ -25,14 +29,19 @@ interface Row {
   /** When it leaves the box if nobody says anything. */
   pays?: string;
 }
+const PALE = "rgba(255,255,255,0.78)";
 
-/** Every naira: what's held, when it moves, and what has moved. */
+/** Inside the cupboard: the box, what's in it and for whom. Under it, the statement. */
 export default function Money() {
   const fixer = useSide() === "repairer";
   const jobs = useJobs();
   const { jobs: bench, week } = useShop();
   const { top } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const still = useReducedMotion();
+  const space = useBar();
   const [only, setOnly] = useState<State | "All">("All");
+  const [picked, setPicked] = useState<string | null>(null);
   const rows: Row[] = fixer
     ? [
         ...bench.map((j): Row => ({ id: j.id, trade: j.trade, fixed: j.stage === "checking", name: j.what, who: j.customer, sum: j.price, state: "Held", when: j.stage === "checking" ? `Yours ${j.paysOn}` : `Due ${j.due}`, pays: j.paysOn })),
@@ -43,119 +52,143 @@ export default function Money() {
         .map((j): Row => ({ id: j.id, trade: j.trade, fixed: j.stage === "finished" || j.stage === "released", name: j.what, who: firstName(j)!, sum: totalOf(j), state: isHeld(j) ? "Held" : j.stage === "released" ? "Paid" : "To pay", when: j.stage === "released" ? j.times.released : j.stage === "quoted" ? "Not paid yet" : j.times.paid, pays: j.stage === "released" || j.stage === "reported" ? undefined : j.paysOn }));
   const states = [...new Set(rows.map((r) => r.state))];
   const showing = only !== "All" && states.includes(only) ? only : "All";
-  const held = rows.filter((r) => r.state === "Held").reduce((n, r) => n + r.sum, 0);
-  const moving = rows.filter((r) => r.pays).sort((a, b) => dayOf(a.pays!) - dayOf(b.pays!));
+  const inside = rows.filter((r) => r.state === "Held");
+  const held = inside.reduce((n, r) => n + r.sum, 0);
+  const one = inside.find((r) => r.id === picked);
+  const moving = inside.filter((r) => r.pays).sort((a, b) => dayOf(a.pays!) - dayOf(b.pays!));
   const see = (r: Row) => r.trade && router.navigate({ pathname: "/", params: { thing: r.id } });
+
+  const shake = useSharedValue(0);
+  const rattle = () => {
+    thud();
+    if (!still) shake.value = withSequence(withTiming(-2.4, { duration: 50 }), withTiming(2.4, { duration: 70 }), withTiming(-1.6, { duration: 60 }), withSpring(0, { damping: 6, stiffness: 300, mass: 0.4 }));
+  };
+  const box = useAnimatedStyle(() => ({ transform: [{ rotate: `${shake.value}deg` }] }));
+  const size = Math.min(width * 0.72, 300);
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 12, paddingBottom: 24, gap: 12 }}>
-      <T size={27} accessibilityRole="header" style={{ paddingHorizontal: 4 }}>
-        Money
-      </T>
-      <View style={{ minHeight: 216, borderRadius: 24, padding: 20, backgroundColor: C.ink, overflow: "hidden" }}>
-        <View style={{ position: "absolute", right: -14, bottom: -14 }}>
-          <Cash held={held} size={190} />
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, backgroundColor: C.white }}>
+      <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 602, backgroundColor: C.gap }} />
+      <View style={{ paddingTop: top + 18, backgroundColor: C.gap, overflow: "hidden" }}>
+        <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 20, minHeight: 104 }}>
+          <T color={PALE} accessibilityRole="header" numberOfLines={1}>
+            {one ? one.name : fixer ? "Held for you" : "Held until you say so"}
+          </T>
+          <T size={42} color={C.white} style={{ marginTop: 2 }}>
+            {naira(one?.sum ?? held)}
+          </T>
+          <T color={PALE} style={{ marginTop: 3 }}>
+            {one ? (one.pays ? `${fixer ? "Yours" : `Goes to ${one.who}`} ${one.pays}` : "Stays put until it’s settled") : fixer ? "Yours once each customer has checked your work." : "Still yours. Nobody else can take it."}
+          </T>
         </View>
-        <T size={14} color="rgba(255,255,255,0.75)">
-          {fixer ? "Held for you" : "Held in the box"}
-        </T>
-        <T size={39} color={C.white} style={{ marginTop: 2 }}>
-          {naira(held)}
-        </T>
-        <T size={14} color="rgba(255,255,255,0.75)" style={{ width: "52%", marginTop: 8 }}>
-          {fixer ? "Paid out job by job, once each customer has checked your work." : "Still yours. Nobody can take it until you say the job is done."}
-        </T>
+        <View style={{ alignItems: "center", height: size * 0.86, justifyContent: "flex-end" }}>
+          <View style={{ position: "absolute", bottom: 2, width: size * 0.7, height: 6, borderRadius: 3, backgroundColor: "rgba(5,7,15,0.6)", boxShadow: "0px 0px 22px 12px rgba(5,7,15,0.6)" }} />
+          <Press sink={1} onPress={rattle} accessibilityLabel="The box. It’s locked">
+            <Animated.View style={[{ marginBottom: -size * 0.03, transformOrigin: "50% 96%" }, box]}>
+              <Cash held={one?.sum ?? held} size={size} />
+            </Animated.View>
+          </Press>
+        </View>
+        <View style={{ height: 12, backgroundColor: "#d4a070" }} />
+        <View style={{ height: 12, backgroundColor: "#8f5c3f" }} />
+        {inside.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: 8, paddingHorizontal: 14, paddingTop: 16, paddingBottom: 20 }}>
+            {inside.map((r) => {
+              const on = r.id === picked;
+              return (
+                <Press
+                  key={r.id}
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${r.name}, ${naira(r.sum)}`}
+                  onPress={() => {
+                    tick();
+                    setPicked(on ? null : r.id);
+                  }}
+                  style={{ flexGrow: r.sum, minWidth: 112, height: 66, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 6, borderLeftWidth: 5, borderRightWidth: 5, borderColor: on ? C.brand : "#9db2ee", backgroundColor: on ? C.white : "#dfe6fb" }}
+                >
+                  <Thing trade={r.trade!} fixed={r.fixed} size={42} />
+                  <T medium maxFontSizeMultiplier={1.1}>
+                    {naira(r.sum)}
+                  </T>
+                </Press>
+              );
+            })}
+          </ScrollView>
+        )}
+        {fixer && (
+          <View style={{ paddingHorizontal: 20, paddingBottom: 18 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <T color={PALE}>Paid out this week</T>
+              <T color={C.white}>{naira(week.reduce((n, d) => n + d.paid, 0))}</T>
+            </View>
+            <Week week={week} light />
+          </View>
+        )}
+        <Torn width={width} color={C.white} up />
       </View>
 
-      {fixer && (
-        <Panel>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-            <T size={19}>Paid out this week</T>
-            <T size={19}>{naira(week.reduce((n, d) => n + d.paid, 0))}</T>
-          </View>
-          <Week week={week} />
-        </Panel>
-      )}
-
-      {moving.length > 0 && (
-        <Panel>
-          <T size={19} accessibilityRole="header">
-            When it moves
-          </T>
-          <View aria-hidden style={{ flexDirection: "row", marginTop: 12 }}>
-            {DAYS.map((d, i) => (
-              <T key={d} size={11} muted={i > 0} style={{ flex: 1 }} maxFontSizeMultiplier={1}>
-                {i === 0 ? "Today" : d.slice(0, 3)}
-              </T>
-            ))}
-          </View>
-          {moving.map((r) => {
-            const end = dayOf(r.pays!);
-            const done = Math.max(NOW, end - 3);
-            const pc = (d: number) => `${(d / 7) * 100}%` as const;
-            return (
-              <Press key={r.id} sink={0.99} onPress={() => see(r)} accessibilityLabel={`${r.name}, ${naira(r.sum)}, goes on ${r.pays}`} style={{ paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Thing trade={r.trade!} fixed={r.fixed} size={32} />
-                  <T numberOfLines={1} style={{ flex: 1 }}>
-                    {r.name}
+      <View style={{ backgroundColor: C.white, paddingHorizontal: 20, paddingTop: 16, paddingBottom: space + 10 }}>
+        {moving.length > 0 && (
+          <>
+            <T size={21} accessibilityRole="header">
+              When it moves
+            </T>
+            <T size={14} muted style={{ marginTop: 3, marginBottom: 8 }}>
+              {fixer ? "Three days after you finish, or sooner if they say it’s good." : "Three days after they finish, or as soon as you say it’s good."}
+            </T>
+            {moving.map((r) => (
+              <Press key={r.id} sink={0.99} onPress={() => see(r)} accessibilityLabel={`${r.pays}, ${naira(r.sum)}, ${r.name}`} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10 }}>
+                <Dial trade={r.trade!} fixed={r.fixed} end={dayOf(r.pays!)} />
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontSize: 17 }}>{r.pays!.replace(" at ", ", ")}</T>
+                  <T size={14} muted numberOfLines={1}>
+                    {fixer ? "From" : "To"} {r.who}, {r.name}
                   </T>
-                  <T>{naira(r.sum)}</T>
                 </View>
-                <View style={{ height: 10, marginTop: 7, borderRadius: 5, backgroundColor: C.ground }}>
-                  {done > NOW && <View style={{ position: "absolute", height: 10, borderRadius: 5, left: pc(NOW), width: pc(done - NOW), backgroundColor: C.ink }} />}
-                  <View style={{ position: "absolute", height: 10, borderRadius: 5, left: pc(done), width: pc(end - done), backgroundColor: C.brand }} />
-                </View>
-                <T size={13} muted style={{ marginTop: 5 }}>
-                  {fixer ? "Yours" : `To ${r.who}`} {r.pays}
-                </T>
+                <T>{naira(r.sum)}</T>
               </Press>
-            );
-          })}
-          <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>
-            {[
-              [C.ink, "Being fixed"],
-              [C.brand, "72 hours to check"],
-            ].map(([c, w]) => (
-              <View key={w} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <View style={{ width: 16, height: 6, borderRadius: 3, backgroundColor: c }} />
-                <T size={12} muted>
-                  {w}
-                </T>
-              </View>
             ))}
-          </View>
-        </Panel>
-      )}
-
-      <Panel>
-        <T size={19} accessibilityRole="header" style={{ marginBottom: 12 }}>
+          </>
+        )}
+        <T size={21} accessibilityRole="header" style={{ marginTop: moving.length ? 26 : 0, marginBottom: 12 }}>
           Every payment
         </T>
         <Pills all={["All", ...states] as (State | "All")[]} on={showing} onPick={setOnly} />
-        <View style={{ marginTop: 8 }}>
+        <View style={{ marginTop: 12 }}>
           {rows
             .filter((r) => showing === "All" || r.state === showing)
             .map((r) => (
-              <Press key={r.id} sink={0.99} disabled={!r.trade} onPress={() => see(r)} style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 10 }}>
-                {r.trade ? <Thing trade={r.trade} fixed={r.fixed} size={44} /> : <Cash held={r.sum} size={44} />}
+              <Press key={r.id} sink={0.99} disabled={!r.trade} onPress={() => see(r)} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, borderTopWidth: 1, borderStyle: "dashed", borderColor: "#c9d1e3" }}>
                 <View style={{ flex: 1 }}>
-                  <T medium numberOfLines={1}>
-                    {r.name}
-                  </T>
+                  <T numberOfLines={1}>{r.name}</T>
                   <T size={13} muted numberOfLines={1}>
                     {r.who}. {r.when}
                   </T>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
                   <T>{naira(r.sum)}</T>
-                  <T size={13} color={r.state === "Held" ? C.brand : C.muted}>
+                  <T size={13} color={r.state === "Held" || r.state === "To pay" ? C.brand : C.muted}>
                     {r.state}
                   </T>
                 </View>
               </Press>
             ))}
         </View>
-      </Panel>
+      </View>
     </ScrollView>
+  );
+}
+
+/** The thing inside a clock of its last three days: what's blue is the time still to go. */
+function Dial({ trade, fixed, end }: { trade: TradeSlug; fixed: boolean; end: number }) {
+  const left = Math.min(1, Math.max(0, (end - NOW) / 3));
+  const round = 2 * Math.PI * 27;
+  return (
+    <View style={{ width: 60, height: 60, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={60} height={60} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={30} cy={30} r={27} fill={C.ground} stroke={C.line} strokeWidth={4} />
+        <Circle cx={30} cy={30} r={27} fill="none" stroke={C.brand} strokeWidth={4} strokeLinecap="round" strokeDasharray={`${round * left} ${round}`} />
+      </Svg>
+      <Thing trade={trade} fixed={fixed} size={38} />
+    </View>
   );
 }

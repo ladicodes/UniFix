@@ -13,6 +13,11 @@ export const C = {
   wood: "#d0925f",
   red: "#d92d20",
   white: "#ffffff",
+  // Out of the room pictures, so what's drawn next to them matches.
+  cabinet: "#4c6bd4",
+  gap: "#2d3979",
+  wall: "#dee0e2",
+  board: "#d3d9df",
 };
 export const FONT = { normal: "UniFixSans-Regular", medium: "UniFixSans-Medium" };
 export const SHADOW = "0px 10px 24px -10px rgba(11,18,48,0.28)";

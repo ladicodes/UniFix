@@ -2,16 +2,17 @@ import { ChevronRight } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { markRead, useDesk } from "@/lib/desk";
-import { useNews } from "@/lib/news";
+import { useNews, useSide } from "@/lib/news";
 import { DO, things } from "@/lib/words";
 import { Top } from "@/parts/top";
-import { openNews } from "@/parts/wall";
+import { Ledge, onLedge, openNews } from "@/parts/room";
 import { C } from "@/theme";
 import { Panel, Press, T, TextLink, Thing } from "@/ui";
 
 /** What has happened. What needs you stands on a bench of its own; the rest is a log. */
 export default function Alerts() {
   const news = useNews();
+  const shop = useSide() === "repairer";
   const { read } = useDesk();
   const fresh = news.filter((n) => !read.includes(n.id));
   const old = news.filter((n) => read.includes(n.id));
@@ -28,13 +29,14 @@ export default function Alerts() {
                 markRead([n.id]);
                 openNews(n.href);
               }}
-              style={{ minHeight: 178, borderRadius: 22, overflow: "hidden", backgroundColor: "#dde4f5" }}
+              style={{ height: 214, borderRadius: 20, overflow: "hidden" }}
             >
-              <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 30, backgroundColor: C.wood, borderTopWidth: 4, borderTopColor: "#8f5c3f" }} />
-              <View style={{ position: "absolute", right: 2, bottom: 0 }}>
-                <Thing trade={n.trade} fixed={n.fixed} size={146} live />
-              </View>
-              <View style={{ width: "60%", padding: 16, paddingBottom: 44, gap: 3 }}>
+              <Ledge height={214} from={0.64 + i * 0.06} shop={shop} style={{ position: "absolute", left: 0, right: 0 }}>
+                <View style={{ position: "absolute", right: -2, top: onLedge(214, 184) }}>
+                  <Thing trade={n.trade} fixed={n.fixed} size={184} live />
+                </View>
+              </Ledge>
+              <View style={{ width: "58%", padding: 16, gap: 3 }}>
                 <T size={13} muted>
                   {n.when}
                 </T>

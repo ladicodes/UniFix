@@ -40,7 +40,7 @@ export function Offer({ ask: a }: { ask: Ask }) {
               placeholder="₦ Your price"
               placeholderTextColor={C.muted}
               accessibilityLabel={`Your price for ${a.customer}, in naira`}
-              style={{ flex: 1, height: 46, paddingHorizontal: 16, borderRadius: 14, backgroundColor: C.ground, fontFamily: FONT.normal, fontSize: 16, color: C.ink }}
+              style={{ flex: 1, minWidth: 0, height: 46, paddingHorizontal: 16, borderRadius: 14, backgroundColor: C.ground, fontFamily: FONT.normal, fontSize: 16, color: C.ink }}
             />
             <Button onPress={send}>Send</Button>
           </View>

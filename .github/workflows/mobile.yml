@@ -57,3 +57,26 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
+
+  # Sends the new code to apps that are already installed. Does nothing until the repository has the EXPO_TOKEN secret.
+  update:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      MESSAGE: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Send the update
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::notice::No EXPO_TOKEN secret, so no update was sent."; exit 0; fi
+          npm run update -- --non-interactive --message "$(printf '%s' "${MESSAGE:-Update}" | head -n 1)"

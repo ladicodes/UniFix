@@ -9,7 +9,9 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall } from "@/lib/call";
 import { CallBar, CallScreen } from "@/parts/call";
+import { Fresh } from "@/parts/fresh";
 import { Intro } from "@/parts/intro";
+import { Receipt } from "@/parts/receipt";
 import { C } from "@/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -24,6 +26,7 @@ export default function Root() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <Screens />
+        <Fresh />
         <Intro />
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -47,6 +50,7 @@ function Screens() {
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
         </Stack>
       </SafeAreaInsetsContext.Provider>
+      <Receipt />
       {call && !call.small && <CallScreen call={call} />}
     </View>
   );

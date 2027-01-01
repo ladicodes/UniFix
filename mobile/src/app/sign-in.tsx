@@ -5,6 +5,8 @@ import { api } from "@/lib/api";
 import { CAMPUSES } from "@/lib/campus";
 import { setSide, useDesk } from "@/lib/desk";
 import { setSession } from "@/lib/session";
+import { Card } from "@/parts/card";
+import { Ledge, onLedge } from "@/parts/room";
 import { leave, Top } from "@/parts/top";
 import { C, FONT } from "@/theme";
 import { Button, Pills, Press, T, TextLink, Thing, thud } from "@/ui";
@@ -48,16 +50,29 @@ export default function SignIn() {
     }
   };
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.ground }}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.white }}>
       <Top title={up ? "Create an account" : "Sign in"} close />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
-        <View aria-hidden style={{ height: 150, borderRadius: 22, overflow: "hidden", backgroundColor: "#dde4f5", flexDirection: "row", alignItems: "flex-end", justifyContent: "center" }}>
-          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 30, backgroundColor: C.wood, borderTopWidth: 4, borderTopColor: "#8f5c3f" }} />
-          <Thing trade="phone-repair" fixed size={118} />
-          <Thing trade="electrician" fixed size={136} live />
-          <Thing trade="laptop-repair" fixed size={122} />
-        </View>
-        <View style={{ padding: 18, borderRadius: 22, backgroundColor: C.white, gap: 15 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 30 }}>
+        {up ? (
+          <View style={{ height: 268, alignItems: "center", overflow: "hidden", backgroundColor: C.brand }}>
+            <Card small blank={!v.name.trim()} name={v.name.trim() || "Your name"} line={v.email.trim() || "you@mail.com"} rows={[["Campus", CAMPUSES.find((c) => c.slug === me.campus)!.shortName], ["Near", me.hall]]} side={role === "customer" ? "customer" : "repairer"} strap={30} />
+          </View>
+        ) : (
+          <Ledge height={268} from={0.49}>
+            {(
+              [
+                ["phone-repair", 164, "-5%"],
+                ["electrician", 206, "23%"],
+                ["laptop-repair", 186, "59%"],
+              ] as const
+            ).map(([trade, size, left]) => (
+              <View key={trade} style={{ position: "absolute", left, top: onLedge(268, size) }}>
+                <Thing trade={trade} fixed size={size} live />
+              </View>
+            ))}
+          </Ledge>
+        )}
+        <View style={{ padding: 20, paddingTop: 24, backgroundColor: C.white, gap: 15 }}>
           {up && (
             <>
               <Pills all={["customer", "professional"] as const} on={role} onPick={setRole} words={(k) => (k === "customer" ? "I need repairs" : "I fix things")} />
@@ -85,7 +100,7 @@ export default function SignIn() {
         >
           {up ? "I already have an account" : "I’m new here. Create an account"}
         </TextLink>
-        <T size={13} muted style={{ textAlign: "center" }}>
+        <T size={13} muted style={{ textAlign: "center", paddingHorizontal: 20 }}>
           Preview. Accounts stay on this phone, and passwords aren’t kept.
         </T>
       </ScrollView>

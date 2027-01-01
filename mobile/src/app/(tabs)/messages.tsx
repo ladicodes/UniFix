@@ -8,13 +8,16 @@ import { firstName } from "@/lib/jobs";
 import { useThreads } from "@/lib/news";
 import { saidOf, stateOf, sumOf, whoOf } from "@/lib/thread";
 import { naira } from "@/lib/words";
-import { C, FONT, SMALL_SHADOW } from "@/theme";
+import { useBar } from "@/parts/bar";
+import { Ledge, onLedge } from "@/parts/room";
+import { C, FONT } from "@/theme";
 import { Count, Face, Pills, Press, T, Thing } from "@/ui";
 
 /** Everyone you're talking to, with the job being worked on as a card on top. */
 export default function Messages() {
   const all = useThreads();
   const { top } = useSafeAreaInsets();
+  const space = useBar();
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<"All" | "New" | "Done">("All");
   const fresh = all.reduce((n, t) => n + t.fresh, 0);
@@ -33,29 +36,34 @@ export default function Messages() {
         </View>
         <Pills all={["All", "New", "Done"] as const} on={only} onPick={setOnly} words={(k) => (k === "New" && fresh ? `New ${fresh}` : k)} />
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: space }}>
         {now && (
-          <Press sink={0.98} accessibilityLabel={`${now.about}, ${stateOf(now)}. Open the chat`} onPress={() => router.push(`/chat/${now.id}`)} style={{ margin: 16, marginTop: 4, padding: 16, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, boxShadow: SMALL_SHADOW }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1 }}>
+          <Press sink={0.985} accessibilityLabel={`${now.about}, ${stateOf(now)}. Open the chat`} onPress={() => router.push(`/chat/${now.id}`)} style={{ marginHorizontal: 12, marginTop: 4, marginBottom: 12, borderRadius: 20, overflow: "hidden", backgroundColor: C.brand }}>
+            <Ledge height={156} from={0.64} shop={!now.job}>
+              <View style={{ position: "absolute", right: 4, top: onLedge(156, 158) }}>
+                <Thing trade={now.trade} fixed={now.fixed} size={158} live />
+              </View>
+              <View style={{ width: "56%", padding: 16 }}>
                 <T size={21}>{now.job ? `Back ${now.job.due}` : `Due ${now.bench!.due}`}</T>
-                <T muted style={{ marginTop: 2 }}>
+                <T size={14} style={{ marginTop: 2 }}>
                   {now.job ? `${firstName(now.job)} is fixing your ${now.about}` : `${now.about} for ${now.person}`}
                 </T>
               </View>
-              <Thing trade={now.trade} fixed={now.fixed} size={96} live />
-            </View>
-            <View style={{ flexDirection: "row", gap: 4, marginTop: 8 }}>
-              {[C.btn, C.btn, C.brand, C.line].map((c, i) => (
-                <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: c }} />
-              ))}
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 7 }}>
-              {["Paid in", stateOf(now), "Your check"].map((w) => (
-                <T key={w} size={13} muted>
-                  {w}
-                </T>
-              ))}
+            </Ledge>
+            <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 13 }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.32)" }}>
+                <View style={{ width: "50%", height: 4, borderRadius: 2, backgroundColor: C.white }} />
+                {([0, 50, 100] as const).map((x) => (
+                  <View key={x} style={{ position: "absolute", top: x === 50 ? -6 : -3, left: `${x}%`, marginLeft: x === 0 ? 0 : x === 50 ? -8 : -10, width: x === 50 ? 16 : 10, height: x === 50 ? 16 : 10, borderRadius: 8, backgroundColor: x === 100 ? "#8ea4f5" : C.white, borderWidth: x === 50 ? 4 : 0, borderColor: C.ink }} />
+                ))}
+              </View>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 11 }}>
+                {["Paid in", stateOf(now), now.job ? "Your check" : "Their check"].map((w, i) => (
+                  <T key={w} size={13} medium={i === 1} color={C.white}>
+                    {w}
+                  </T>
+                ))}
+              </View>
             </View>
           </Press>
         )}
@@ -66,9 +74,12 @@ export default function Messages() {
             <View key={t.id} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 14 }}>
               <Press sink={0.98} onPress={() => router.push(`/chat/${t.id}`)} accessibilityLabel={`${t.person}, ${t.about}. ${saidOf(t, m)}${t.fresh ? `. ${t.fresh} new` : ""}`} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 13, paddingVertical: 12 }}>
                 <View>
-                  <Face name={t.person} size={50} />
-                  <View style={{ position: "absolute", right: -7, bottom: -3, padding: 2, borderRadius: 15, backgroundColor: C.white }}>
-                    <Thing trade={t.trade} fixed={t.fixed} size={23} />
+                  <View style={{ width: 58, height: 58, borderRadius: 18, overflow: "hidden", backgroundColor: C.wall, alignItems: "center", justifyContent: "flex-end" }}>
+                    <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 14, backgroundColor: "#d4a070" }} />
+                    <Thing trade={t.trade} fixed={t.fixed} size={56} />
+                  </View>
+                  <View style={{ position: "absolute", right: -7, bottom: -5, padding: 2, borderRadius: 15, backgroundColor: C.white }}>
+                    <Face name={t.person} size={23} color={C.brand} />
                   </View>
                 </View>
                 <View style={{ flex: 1 }}>

@@ -24,6 +24,15 @@ GitHub builds one every time the app or the shared code changes: Actions → **m
 
 It's signed with the public test key, which is fine for trying it on your own phones. The Play Store needs a private key, which must never be put in this repository.
 
+## Updates without a new APK
+
+Installed apps fetch new versions themselves. They look when they're opened, download quietly, and show "New version ready. Tap to restart".
+
+- **From your computer:** `npx eas-cli login` once, then `npm run update -- --message "What changed"`.
+- **From GitHub:** every push to `main` sends one, once the repository has a secret called `EXPO_TOKEN` (make it at expo.dev → Account settings → Access tokens).
+
+This covers everything in `src/`, the shared code and the pictures. A new APK is needed only when something native changes: a package with native code, a permission, the icon, or the Expo version. When that happens, raise `version` in `app.json`. Updates only go to apps with the same version, so an old APK never gets code it can't run.
+
 ## What isn't real yet
 
 Everyone and everything in it is made up, like on the website. Accounts stay on the phone. Calls ring but reach nobody.

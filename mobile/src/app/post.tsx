@@ -6,13 +6,14 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CAMPUSES, findPros, guessTrade, TRADES, tradeOf, type CampusSlug, type TradeSlug } from "@/lib/campus";
+import { CAMPUSES, findPros, guessTrade, tradeOf, type CampusSlug, type TradeSlug } from "@/lib/campus";
 import { post, setDraft, setDraftCampus, useRequests } from "@/lib/requests";
 import { naira } from "@/lib/words";
 import { Choose } from "@/parts/choose";
+import { Shelf } from "@/parts/shelf";
 import { leave, Top } from "@/parts/top";
 import { C, FONT, SHADOW } from "@/theme";
-import { Button, Face, Pills, Press, T, Thing, thud } from "@/ui";
+import { Button, Face, Pills, Press, T, thud } from "@/ui";
 
 const WHENS = ["Today", "This week", "No rush"] as const;
 const MOST = 3;
@@ -27,11 +28,11 @@ export default function Post() {
   const [when, setWhen] = useState<(typeof WHENS)[number]>("This week");
   const [photos, setPhotos] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
-  const [choosing, setChoosing] = useState<"trade" | "campus" | null>(null);
+  const [choosing, setChoosing] = useState<"campus" | null>(null);
   const trade = picked ?? guessTrade(draft);
   const place = CAMPUSES.find((c) => c.slug === campus)!;
   const people = trade ? findPros({ campus, trade, q: "" }) : [];
-  const wrong = { what: draft.trim() ? "" : "Say what’s broken.", trade: trade ? "" : "Pick the kind of work.", spot: spot.trim() ? "" : "Say where, so they know how far it is." };
+  const wrong = { what: draft.trim() ? "" : "Say what’s broken.", trade: trade ? "" : "Pick what it is, up on the shelf.", spot: spot.trim() ? "" : "Say where, so they know how far it is." };
 
   const add = async (camera: boolean) => {
     if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
@@ -57,7 +58,10 @@ export default function Post() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.ground }}>
       <Top title="Post a job" close />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
+        <Shelf on={trade} onPick={setPicked} />
+        {tried && !trade && <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>{error("trade")}</View>}
+        <View style={{ padding: 14, gap: 14 }}>
         <View style={s.paper}>
           <View style={s.pin} />
           <T size={25} accessibilityRole="header">
@@ -93,16 +97,7 @@ export default function Post() {
         </View>
 
         <View style={{ backgroundColor: C.white, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 8 }}>
-          <Press sink={0.99} onPress={() => setChoosing("trade")} accessibilityLabel={`Kind of work: ${trade ? tradeOf(trade).label : "not picked"}. Change`} style={s.row}>
-            <T muted>Kind of work</T>
-            <View style={s.value}>
-              {trade && <Thing trade={trade} size={30} />}
-              <T medium>{trade ? tradeOf(trade).label : "Pick one"}</T>
-              <ChevronDown color={C.muted} size={17} />
-            </View>
-          </Press>
-          {error("trade")}
-          <Press sink={0.99} onPress={() => setChoosing("campus")} accessibilityLabel={`Campus: ${place.name}. Change`} style={[s.row, s.next]}>
+          <Press sink={0.99} onPress={() => setChoosing("campus")} accessibilityLabel={`Campus: ${place.name}. Change`} style={s.row}>
             <T muted>Campus</T>
             <View style={s.value}>
               <T medium>{place.shortName}</T>
@@ -134,6 +129,7 @@ export default function Post() {
             ))}
           </Animated.View>
         )}
+        </View>
       </ScrollView>
       <View style={{ padding: 14, paddingBottom: Math.max(bottom, 14), backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, gap: 7 }}>
         <Button onPress={submit}>Post the job</Button>
@@ -141,7 +137,6 @@ export default function Post() {
           Free to post. You agree a price first, and only then pay.
         </T>
       </View>
-      <Choose open={choosing === "trade"} title="What kind of work is it?" all={TRADES.map((t) => ({ id: t.slug as TradeSlug, name: t.label }))} on={trade} onPick={setPicked} onClose={() => setChoosing(null)} />
       <Choose open={choosing === "campus"} title="Which campus?" all={CAMPUSES.map((c) => ({ id: c.slug as CampusSlug, name: c.name }))} on={campus} onPick={setDraftCampus} onClose={() => setChoosing(null)} />
     </KeyboardAvoidingView>
   );
