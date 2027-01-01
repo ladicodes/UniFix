@@ -4,12 +4,24 @@
     "slug": "unifix",
     "scheme": "unifix",
     "version": "0.2.0",
-    "runtimeVersion": { "policy": "appVersion" },
-    "updates": { "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0, "requestHeaders": { "expo-channel-name": "production" } },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d06c2e70-0224-4a06-a881-0a7b36bdda19",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "app.unifix.mobile" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.unifix.mobile"
+    },
     "android": {
       "package": "app.unifix.mobile",
       "adaptiveIcon": {
@@ -17,16 +29,51 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
-    "web": { "favicon": "./assets/favicon.png", "bundler": "metro", "output": "single" },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 120, "backgroundColor": "#eef1f8" }],
-      ["expo-camera", { "cameraPermission": "UniFix uses your camera on video calls and for photos of what's broken.", "microphonePermission": "UniFix uses your microphone on calls.", "recordAudioAndroid": true }],
-      ["expo-image-picker", { "photosPermission": "UniFix adds the photos you pick to your job or chat." }]
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "backgroundColor": "#eef1f8"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "UniFix uses your camera on video calls and for photos of what's broken.",
+          "microphonePermission": "UniFix uses your microphone on calls.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "UniFix adds the photos you pick to your job or chat."
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d06c2e70-0224-4a06-a881-0a7b36bdda19"
+      }
+    },
+    "owner": "kingvic"
   }
 }
