@@ -3,6 +3,7 @@ import { ChevronDown, Heart } from "lucide-react-native";
 import { useState } from "react";
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { endCall } from "@/lib/call";
 import { CAMPUSES, PROS, tradeOf, WHEN, type CampusSlug } from "@/lib/campus";
 import { setMe, setSide, toggleSaved, useDesk } from "@/lib/desk";
 import { useSide } from "@/lib/news";
@@ -35,15 +36,8 @@ export default function You() {
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, backgroundColor: C.white, paddingBottom: space + 10 }}>
         <View style={{ position: "absolute", top: -600, left: 0, right: 0, height: 602, backgroundColor: C.brand }} />
         <View style={{ alignItems: "center", backgroundColor: C.brand, overflow: "hidden", paddingBottom: 34 }}>
-          <Card blank={!user} name={user?.name ?? "Your name"} line={user?.email ?? "Sign in to put your name on it"} rows={[["Campus", campus.shortName], ["Near", me.hall]]} side={side} strap={top + 46} />
+          <Card blank={!user} name={user?.name ?? "Your name"} line={user?.email ?? ""} rows={[["Campus", campus.shortName], ["Near", me.hall]]} side={side} strap={top + 46} />
           <View style={{ alignSelf: "stretch", paddingHorizontal: 20, marginTop: 30, gap: 10 }}>
-            {!user && (
-              <Press onPress={() => router.push("/sign-in")} style={{ minHeight: 48, borderRadius: 99, backgroundColor: C.white, alignItems: "center", justifyContent: "center" }}>
-                <T medium color={C.brand}>
-                  Sign in or create an account
-                </T>
-              </Press>
-            )}
             <View style={{ flexDirection: "row", padding: 4, borderRadius: 99, backgroundColor: C.deep }}>
               {(["customer", "repairer"] as const).map((k) => (
                 <Press
@@ -149,7 +143,10 @@ export default function You() {
           </T>
         </View>
         {user && (
-          <Button kind="second" style={{ marginHorizontal: 20, marginTop: 28 }} onPress={() => void signOut()}>
+          <Button kind="second" style={{ marginHorizontal: 20, marginTop: 28 }} onPress={() => {
+            endCall();
+            void signOut();
+          }}>
             Sign out
           </Button>
         )}

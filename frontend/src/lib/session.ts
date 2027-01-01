@@ -5,11 +5,18 @@ import type { User } from "./types";
 
 let user: User | null = null;
 let asked = false;
+/** True once we've heard whether anyone is signed in. */
+let known = false;
 const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
 
 export function setSession(next: User | null) {
   user = next;
   asked = true;
+  known = true;
   listeners.forEach((l) => l());
 }
 
@@ -23,14 +30,20 @@ export function useSession() {
     if (asked) return;
     asked = true;
     // If the server can't be reached, the bar just keeps offering "Sign in".
-    api.me().then((u) => u && setSession(u), () => (asked = false));
+    const nobody = () => {
+      known = true;
+      listeners.forEach((l) => l());
+    };
+    api.me().then(
+      (u) => (u ? setSession(u) : nobody()),
+      () => {
+        asked = false;
+        nobody();
+      },
+    );
   }, []);
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => user,
-    () => null,
-  );
+  return useSyncExternalStore(subscribe, () => user, () => null);
 }
+
+/** False for the moment before we know whether anyone is signed in. Use it along with useSession, which does the asking. */
+export const useSessionKnown = () => useSyncExternalStore(subscribe, () => known, () => false);

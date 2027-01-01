@@ -1,22 +1,25 @@
 import { Eye, EyeOff } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View, type TextInputProps } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { CAMPUSES } from "@/lib/campus";
 import { setSide, useDesk } from "@/lib/desk";
 import { setSession } from "@/lib/session";
 import { Card } from "@/parts/card";
 import { Ledge, onLedge } from "@/parts/room";
-import { leave, Top } from "@/parts/top";
 import { C, FONT } from "@/theme";
 import { Button, Pills, Press, T, TextLink, Thing, thud } from "@/ui";
 
 const LEAST = 10;
+/** Set once someone has had an account on this phone, so they're asked to sign in and not to sign up. */
+const BEEN = "unifix.been";
 
-/** Sign in, or open an account. One short form for both. */
+/** The door: sign in, or open an account. One short form for both, and the app is behind it. */
 export default function SignIn() {
   const { me } = useDesk();
-  const [up, setUp] = useState(false);
+  const { top } = useSafeAreaInsets();
+  const [up, setUp] = useState(() => !localStorage.getItem(BEEN));
   const [role, setRole] = useState<"customer" | "professional">("customer");
   const [v, setV] = useState({ name: "", email: "", password: "" });
   const [tried, setTried] = useState(false);
@@ -39,10 +42,11 @@ export default function SignIn() {
     setBusy(true);
     try {
       const user = up ? await api.signUp({ name: v.name.trim(), email: v.email.trim(), password: v.password, role, city: CAMPUSES.find((c) => c.slug === me.campus)!.name, country: "NG" }) : await api.signIn(v.email.trim(), v.password);
-      setSession(user);
+      localStorage.setItem(BEEN, "1");
       setSide(null);
       thud();
-      leave();
+      // This opens the app: see the guards in _layout.
+      setSession(user);
     } catch (err) {
       setFailed(err instanceof Error ? err.message : "That didn’t work. Try again.");
     } finally {
@@ -51,7 +55,9 @@ export default function SignIn() {
   };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.white }}>
-      <Top title={up ? "Create an account" : "Sign in"} close />
+      <T size={21} accessibilityRole="header" style={{ paddingTop: top + 14, paddingBottom: 14, paddingHorizontal: 20 }}>
+        {up ? "Create an account" : "Sign in"}
+      </T>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 30 }}>
         {up ? (
           <View style={{ height: 268, alignItems: "center", overflow: "hidden", backgroundColor: C.brand }}>
