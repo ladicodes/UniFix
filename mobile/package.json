@@ -40,7 +40,7 @@
     "web": "expo start --web",
     "typecheck": "tsc -p tsconfig.check.json",
     "pictures": "python3 scripts/pictures.py",
-    "update": "npx eas-cli@28.5.0 update --channel production --environment production"
+    "update": "NODE_OPTIONS=--network-family-autoselection-attempt-timeout=5000 npx eas-cli@28.5.0 update --channel production --environment production"
   },
   "private": true
 }

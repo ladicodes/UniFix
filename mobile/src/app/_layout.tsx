@@ -8,8 +8,8 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall } from "@/lib/call";
+import { useFresh } from "@/lib/fresh";
 import { CallBar, CallScreen } from "@/parts/call";
-import { Fresh } from "@/parts/fresh";
 import { Intro } from "@/parts/intro";
 import { Receipt } from "@/parts/receipt";
 import { C } from "@/theme";
@@ -17,6 +17,7 @@ import { C } from "@/theme";
 void SplashScreen.preventAutoHideAsync();
 
 export default function Root() {
+  useFresh();
   const [ready, failed] = useFonts({ "UniFixSans-Regular": require("../../assets/fonts/UniFixSans-Regular.ttf"), "UniFixSans-Medium": require("../../assets/fonts/UniFixSans-Medium.ttf") });
   useEffect(() => {
     if (ready || failed) void SplashScreen.hideAsync();
@@ -26,7 +27,6 @@ export default function Root() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <Screens />
-        <Fresh />
         <Intro />
       </SafeAreaProvider>
     </GestureHandlerRootView>

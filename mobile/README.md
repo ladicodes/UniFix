@@ -26,7 +26,7 @@ It's signed with the public test key, which is fine for trying it on your own ph
 
 ## Updates without a new APK
 
-Installed apps fetch new versions themselves. They look when they're opened, download quietly, and show "New version ready. Tap to restart".
+Installed apps fetch new versions themselves. They look when they're opened and download quietly. The new version is there the next time the app opens, or when someone comes back after half an hour away. Nobody is asked anything.
 
 - **From your computer:** `npx eas-cli login` once, then `npm run update -- --message "What changed"`.
 - **From GitHub:** every push to `main` sends one, once the repository has a secret called `EXPO_TOKEN` (make it at expo.dev → Account settings → Access tokens).

@@ -35,6 +35,8 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 export const useCall = () => useSyncExternalStore(subscribe, () => call, () => null);
+/** The call going on right now, for code that isn't on a screen. */
+export const callNow = () => call;
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 export const tell = (who: Pick<Who, "id" | "side">, m: Message) => (who.side === "job" ? updateJob(who.id, (j) => ({ messages: [...j.messages, m] })) : say(who.id, m));
