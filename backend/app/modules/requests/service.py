@@ -40,10 +40,11 @@ from app.modules.users.models import Role
 
 REQUEST_LIFETIME = timedelta(days=14)
 REQUESTS_PER_HOUR = 20
+LIVE = frozenset({RequestStatus.OPEN.value, RequestStatus.PAUSED.value})
 
 
 def effective_status(request: ServiceRequest, now: datetime) -> RequestStatus:
-    if request.status == RequestStatus.OPEN.value and request.expires_at <= now:
+    if request.status in LIVE and request.expires_at <= now:
         return RequestStatus.EXPIRED
     return RequestStatus(request.status)
 
@@ -67,8 +68,9 @@ async def _professional_scope(
 async def _eligible(session: AsyncSession, profile: ProfessionalProfile, request: ServiceRequest) -> bool:
     if await repository.has_responded(session, profile.id, request.id):
         return True
-    if request.target_professional_id is not None and request.target_professional_id != profile.id:
-        return False
+    if request.target_professional_id is not None:
+        # The customer chose this person, so their listed trades and campuses don't matter.
+        return request.target_professional_id == profile.id
     categories, campus_ids = await _professional_scope(session, profile)
     return request.category_id in categories and (
         request.campus_id is None or request.campus_id in campus_ids
@@ -122,6 +124,8 @@ async def _present(
             "city": campus.city if campus else None,
             "preferred_start": request.preferred_start,
             "preferred_end": request.preferred_end,
+            "estimate_minor": request.estimate_minor,
+            "estimate_currency": request.estimate_currency,
             "status": effective_status(request, now),
             "media": [uploads.file_ref(services, files[fid]) for fid in media[request.id] if fid in files],
             "targeted": request.target_professional_id is not None,
@@ -180,6 +184,8 @@ async def create(
         longitude=data.longitude,
         preferred_start=data.preferred_start,
         preferred_end=data.preferred_end,
+        estimate_minor=data.estimate_minor,
+        estimate_currency=data.estimate_currency.value if data.estimate_minor is not None else None,
         status=RequestStatus.OPEN.value,
         expires_at=now + REQUEST_LIFETIME,
     )
@@ -267,8 +273,7 @@ async def respond(
     if existing is not None:
         return existing, False
     now = services.clock.now()
-    if effective_status(request, now) is not RequestStatus.OPEN:
-        raise Conflict("This request is no longer open.", code="REQUEST_NOT_OPEN")
+    _require_open(request, now)
     try:
         conversation = await chat.create_conversation(
             session,
@@ -310,7 +315,7 @@ async def cancel(
         raise Conflict(
             "This request already has a booking; cancel the booking instead.", code="REQUEST_BOOKED"
         )
-    if request.status == RequestStatus.OPEN.value:
+    if request.status in LIVE:
         request.status = RequestStatus.CANCELLED.value
         await audit.record(
             session,
@@ -324,6 +329,62 @@ async def cancel(
     return (await _present(session, services, [request], owner_view=True))[0]
 
 
+async def _own_live(
+    session: AsyncSession, services: Services, caller: AuthContext, request_id: uuid.UUID
+) -> ServiceRequest:
+    """The caller's request, locked, if it can still get offers."""
+    request = await repository.get(session, request_id, for_update=True)
+    if request is None or request.customer_id != caller.user_id:
+        raise NotFound("Service request not found.")
+    if effective_status(request, services.clock.now()).value not in LIVE:
+        raise Conflict("This request is no longer open.", code="REQUEST_NOT_OPEN")
+    return request
+
+
+async def _save(
+    session: AsyncSession, services: Services, caller: AuthContext, request: ServiceRequest, action: str
+) -> ServiceRequestOut:
+    await audit.record(
+        session,
+        action=action,
+        entity_type="service_request",
+        entity_id=request.id,
+        actor_user_id=caller.user_id,
+    )
+    await session.commit()
+    await session.refresh(request)
+    return (await _present(session, services, [request], owner_view=True))[0]
+
+
+async def set_paused(
+    session: AsyncSession, services: Services, caller: AuthContext, request_id: uuid.UUID, *, paused: bool
+) -> ServiceRequestOut:
+    """A paused request leaves the feed and takes no new offers. Offers already made can be accepted."""
+    request = await _own_live(session, services, caller, request_id)
+    request.status = (RequestStatus.PAUSED if paused else RequestStatus.OPEN).value
+    return await _save(session, services, caller, request, "request.paused" if paused else "request.resumed")
+
+
+async def ask_others(
+    session: AsyncSession, services: Services, caller: AuthContext, request_id: uuid.UUID
+) -> ServiceRequestOut:
+    """A request sent to one person goes to everyone who does that work."""
+    request = await _own_live(session, services, caller, request_id)
+    request.target_professional_id = None
+    return await _save(session, services, caller, request, "request.opened_to_all")
+
+
+async def reference_point(session: AsyncSession, request: ServiceRequest) -> tuple[float, float] | None:
+    """Where the job is, for measuring distance: its own point, else its campus. Never shown to anyone."""
+    if request.latitude is not None and request.longitude is not None:
+        return float(request.latitude), float(request.longitude)
+    if request.campus_id is not None:
+        for campus in await campuses_repository.get_many(session, [request.campus_id]):
+            if campus.latitude is not None and campus.longitude is not None:
+                return float(campus.latitude), float(campus.longitude)
+    return None
+
+
 async def mark_booked(session: AsyncSession, request: ServiceRequest) -> None:
     request.status = RequestStatus.BOOKED.value
 
@@ -335,14 +396,22 @@ async def reopen_if_booked(session: AsyncSession, request_id: uuid.UUID) -> None
         request.status = RequestStatus.OPEN.value
 
 
+def _require_open(request: ServiceRequest, now: datetime, *, paused_ok: bool = False) -> None:
+    status = effective_status(request, now)
+    if status is RequestStatus.PAUSED and not paused_ok:
+        raise Conflict("The customer has paused this request.", code="REQUEST_PAUSED")
+    if status.value not in LIVE:
+        raise Conflict("This request is no longer open.", code="REQUEST_NOT_OPEN")
+
+
 async def require_open_for_quote(
-    session: AsyncSession, request_id: uuid.UUID, now: datetime
+    session: AsyncSession, request_id: uuid.UUID, now: datetime, *, accepting: bool = False
 ) -> ServiceRequest:
+    """Locks the request. Pausing stops new quotes, not the customer accepting one they have."""
     request = await repository.get(session, request_id, for_update=True)
     if request is None:
         raise NotFound("Service request not found.")
-    if effective_status(request, now) is not RequestStatus.OPEN:
-        raise Conflict("This request is no longer open.", code="REQUEST_NOT_OPEN")
+    _require_open(request, now, paused_ok=accepting)
     return request
 
 

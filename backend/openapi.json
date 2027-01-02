@@ -3406,6 +3406,14 @@
         "title": "IceServer",
         "type": "object"
       },
+      "LineKind": {
+        "enum": [
+          "PART",
+          "WORK"
+        ],
+        "title": "LineKind",
+        "type": "string"
+      },
       "LockIn": {
         "additionalProperties": false,
         "description": "Empty body re-prepares the on-chain lock; ``{signed_xdr}`` submits it.",
@@ -3690,6 +3698,33 @@
           "CHAIN_VERIFICATION_FAILED"
         ],
         "title": "NotificationType",
+        "type": "string"
+      },
+      "OfferOut": {
+        "description": "A live quote on a request, with who sent it: rating, jobs done and distance from the job.",
+        "properties": {
+          "professional": {
+            "$ref": "#/components/schemas/ProfessionalOut"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteOut"
+          }
+        },
+        "required": [
+          "quote",
+          "professional"
+        ],
+        "title": "OfferOut",
+        "type": "object"
+      },
+      "OfferSort": {
+        "enum": [
+          "BEST",
+          "PRICE",
+          "RATING",
+          "NEAREST"
+        ],
+        "title": "OfferSort",
         "type": "string"
       },
       "OpenConversationIn": {
@@ -5001,12 +5036,32 @@
             "title": "Description",
             "type": "string"
           },
+          "includes": {
+            "description": "Short promises, such as \"New part covered for 60 days\"",
+            "items": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Includes",
+            "type": "array"
+          },
           "labour_minor": {
             "description": "Integer minor units (kobo/pesewas)",
             "maximum": 1000000000000.0,
             "minimum": 0.0,
             "title": "Labour Minor",
             "type": "integer"
+          },
+          "lines": {
+            "description": "The price line by line. PART lines add up to materials_minor, WORK to labour_minor",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLine"
+            },
+            "maxItems": 12,
+            "title": "Lines",
+            "type": "array"
           },
           "materials_minor": {
             "description": "Integer minor units (kobo/pesewas)",
@@ -5023,6 +5078,12 @@
             "maxItems": 10,
             "title": "Milestones",
             "type": "array"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
           },
           "payment_terms": {
             "default": "",
@@ -5052,6 +5113,19 @@
             ],
             "description": "Defaults to 7 days; at most 30 days",
             "title": "Valid Until"
+          },
+          "warranty_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Days"
           }
         },
         "required": [
@@ -5064,6 +5138,34 @@
           "completion_date"
         ],
         "title": "QuoteIn",
+        "type": "object"
+      },
+      "QuoteLine": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "description": "Integer minor units (kobo/pesewas)",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LineKind"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount_minor",
+          "kind"
+        ],
+        "title": "QuoteLine",
         "type": "object"
       },
       "QuoteOut": {
@@ -5127,9 +5229,23 @@
             "title": "Id",
             "type": "string"
           },
+          "includes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Includes",
+            "type": "array"
+          },
           "labour_minor": {
             "title": "Labour Minor",
             "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteLine"
+            },
+            "title": "Lines",
+            "type": "array"
           },
           "materials_minor": {
             "title": "Materials Minor",
@@ -5142,6 +5258,10 @@
             },
             "title": "Milestones",
             "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
           },
           "payment_terms": {
             "title": "Payment Terms",
@@ -5186,6 +5306,17 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "warranty_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Days"
           }
         },
         "required": [
@@ -5206,6 +5337,10 @@
           "payment_terms",
           "service_method",
           "milestones",
+          "lines",
+          "includes",
+          "warranty_days",
+          "note",
           "valid_until",
           "expired",
           "created_at",
@@ -5764,6 +5899,7 @@
       "RequestStatus": {
         "enum": [
           "OPEN",
+          "PAUSED",
           "BOOKED",
           "CANCELLED",
           "EXPIRED"
@@ -6149,7 +6285,9 @@
           "CUSTOMER_TO_PRO",
           "PRO_TO_CUSTOMER",
           "EITHER",
-          "REMOTE"
+          "REMOTE",
+          "COLLECT_AND_RETURN",
+          "WHILE_YOU_WAIT"
         ],
         "title": "ServiceMethod",
         "type": "string"
@@ -6179,6 +6317,25 @@
             "minLength": 10,
             "title": "Description",
             "type": "string"
+          },
+          "estimate_currency": {
+            "$ref": "#/components/schemas/Currency",
+            "default": "NGN",
+            "description": "Ignored without estimate_minor"
+          },
+          "estimate_minor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you hope to pay, in minor units. Shown to repairers, never a limit",
+            "title": "Estimate Minor"
           },
           "item": {
             "anyOf": [
@@ -6342,6 +6499,27 @@
             "title": "Description",
             "type": "string"
           },
+          "estimate_currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Minor"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -6423,6 +6601,8 @@
           "city",
           "preferred_start",
           "preferred_end",
+          "estimate_minor",
+          "estimate_currency",
           "status",
           "media",
           "targeted",
@@ -6481,6 +6661,27 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "estimate_currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Minor"
           },
           "expires_at": {
             "format": "date-time",
@@ -6608,6 +6809,8 @@
           "city",
           "preferred_start",
           "preferred_end",
+          "estimate_minor",
+          "estimate_currency",
           "status",
           "media",
           "targeted",
@@ -16168,6 +16371,102 @@
         ]
       }
     },
+    "/api/v1/service-requests/{request_id}/ask-others": {
+      "post": {
+        "operationId": "ask_others_api_v1_service_requests__request_id__ask_others_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOwnerOut"
+                    }
+                  ],
+                  "title": "Response Ask Others Api V1 Service Requests  Request Id  Ask Others Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found or not visible to the caller"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflicts with current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open a request sent to one person to everyone who does that work (owner)",
+        "tags": [
+          "service requests"
+        ]
+      }
+    },
     "/api/v1/service-requests/{request_id}/cancel": {
       "post": {
         "operationId": "cancel_request_api_v1_service_requests__request_id__cancel_post",
@@ -16261,6 +16560,212 @@
         "summary": "Cancel an open request (owner)",
         "tags": [
           "service requests"
+        ]
+      }
+    },
+    "/api/v1/service-requests/{request_id}/pause": {
+      "post": {
+        "operationId": "pause_request_api_v1_service_requests__request_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOwnerOut"
+                    }
+                  ],
+                  "title": "Response Pause Request Api V1 Service Requests  Request Id  Pause Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found or not visible to the caller"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflicts with current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stop new offers on your request for now (owner)",
+        "tags": [
+          "service requests"
+        ]
+      }
+    },
+    "/api/v1/service-requests/{request_id}/quotes": {
+      "get": {
+        "description": "`BEST` weighs the rating by how many reviews there are, `PRICE` is lowest first, `RATING` is the plain rating, `NEAREST` is distance from the job (or its campus).",
+        "operationId": "request_quotes_api_v1_service_requests__request_id__quotes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferSort",
+              "default": "BEST"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Items to skip",
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OfferOut"
+                  },
+                  "title": "Response Request Quotes Api V1 Service Requests  Request Id  Quotes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired credentials"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found or not visible to the caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Compare the live offers on your request",
+        "tags": [
+          "quotes"
         ]
       }
     },
@@ -16367,6 +16872,102 @@
           }
         ],
         "summary": "Respond to a request: opens a conversation with the customer",
+        "tags": [
+          "service requests"
+        ]
+      }
+    },
+    "/api/v1/service-requests/{request_id}/resume": {
+      "post": {
+        "operationId": "resume_request_api_v1_service_requests__request_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServiceRequestOwnerOut"
+                    }
+                  ],
+                  "title": "Response Resume Request Api V1 Service Requests  Request Id  Resume Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found or not visible to the caller"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflicts with current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Let offers in again (owner)",
         "tags": [
           "service requests"
         ]

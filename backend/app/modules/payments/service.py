@@ -192,6 +192,7 @@ def _actions(
     actor: TimelineActor,
     cancellation: CancellationRequest | None,
     now: int,
+    disputed: bool,
 ) -> list[str]:
     status = BookingStatus(booking.status)
     in_flight = {t.kind for t in txs if t.status in {s.value for s in (TxStatus.SUBMITTED, TxStatus.PENDING)}}
@@ -202,6 +203,13 @@ def _actions(
             actions.append("FUND")
         if status is BookingStatus.COMPLETION_SUBMITTED and not in_flight & {"RELEASE", "REFUND"}:
             actions.append("APPROVE_RELEASE")
+        if (
+            status in {BookingStatus.FUNDED, BookingStatus.IN_PROGRESS}
+            and state is EscrowState.FUNDED
+            and not disputed
+            and not in_flight & {"RELEASE", "REFUND"}
+        ):
+            actions.append("MARK_COMPLETED")
         if status in {BookingStatus.FUNDED, BookingStatus.IN_PROGRESS} and cancellation is None:
             actions.append("REQUEST_CANCELLATION")
         if state is EscrowState.FUNDED and escrow and now < escrow.refund_after and "EXTEND" not in in_flight:
@@ -232,7 +240,15 @@ async def bundle_extension(
     txs = await repository.transactions(session, [escrow.id]) if escrow else []
     cancellation = await repository.open_cancellation(session, booking.id)
     actions = (
-        _actions(booking, escrow, txs, actor, cancellation, int(now.timestamp()))
+        _actions(
+            booking,
+            escrow,
+            txs,
+            actor,
+            cancellation,
+            int(now.timestamp()),
+            await _has_open_dispute(session, booking.id),
+        )
         if actor in {TimelineActor.CUSTOMER, TimelineActor.PROFESSIONAL}
         else []
     )
@@ -672,7 +688,11 @@ async def release(
     escrow_id: uuid.UUID,
     signed_xdr: str | None,
 ) -> PreparedOut | EscrowOut:
-    """Customer approval (COMPLETION_SUBMITTED) or, while disputed, a concession (Issue 7)."""
+    """The customer pays the professional.
+
+    That is approving submitted work, marking a job completed without waiting for the professional
+    to (FUNDED, as the contract allows) or, while disputed, a concession (Issue 7).
+    """
     if signed_xdr is not None:
         return await submit_signed(
             session,
@@ -686,11 +706,11 @@ async def release(
     participant, escrow = await _lock_booking_escrow(session, services, caller, escrow_id)
     _require(participant, TimelineActor.CUSTOMER, "release the payment")
     state = EscrowState(escrow.state)
-    allowed = {EscrowState.COMPLETION_SUBMITTED} | (
-        {EscrowState.DISPUTED} if _concessions_enabled() else set()
+    allowed = (
+        _OPEN_FOR_SETTLEMENT if _concessions_enabled() else _OPEN_FOR_SETTLEMENT - {EscrowState.DISPUTED}
     )
     if state not in allowed:
-        raise Conflict("Payment can be released once completion is submitted.", code="RELEASE_NOT_ALLOWED")
+        raise Conflict("This escrow cannot be released now.", code="RELEASE_NOT_ALLOWED")
     if state is not EscrowState.DISPUTED and await _has_open_dispute(session, participant.booking.id):
         raise Conflict("A dispute is open; ordinary release is blocked.", code="DISPUTE_OPEN")
     await _refuse_if_settling(session, escrow)

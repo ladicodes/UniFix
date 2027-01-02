@@ -8,6 +8,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from app.core.schemas import APIModel, ResponseModel
 from app.modules.campuses.schemas import CampusSummary, Latitude, Longitude
+from app.modules.professionals.models import Currency
 from app.modules.requests.models import RequestStatus
 from app.modules.uploads.schemas import FileRef
 
@@ -35,6 +36,11 @@ class ServiceRequestIn(APIModel):
         default=None, description="Send to one professional only (hidden from everyone else's feed)"
     )
 
+    estimate_minor: Annotated[int, Field(gt=0, le=1_000_000_000_000)] | None = Field(
+        default=None, description="What you hope to pay, in minor units. Shown to repairers, never a limit"
+    )
+    estimate_currency: Currency = Field(default=Currency.NGN, description="Ignored without estimate_minor")
+
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if (self.latitude is None) != (self.longitude is None):
@@ -61,6 +67,8 @@ class ServiceRequestOut(ResponseModel):
     city: str | None
     preferred_start: datetime | None
     preferred_end: datetime | None
+    estimate_minor: int | None
+    estimate_currency: Currency | None
     status: RequestStatus
     media: list[FileRef]
     targeted: bool

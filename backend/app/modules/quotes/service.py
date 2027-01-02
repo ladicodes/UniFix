@@ -21,9 +21,11 @@ from app.modules.chat.models import MessageKind
 from app.modules.notifications import service as notifications
 from app.modules.notifications.models import NotificationType
 from app.modules.professionals import repository as professionals_repository
+from app.modules.professionals import service as professionals
+from app.modules.professionals.repository import SearchRow
 from app.modules.quotes import repository
 from app.modules.quotes.models import Agreement, Quote, QuoteStatus
-from app.modules.quotes.schemas import QuoteIn, QuoteOut
+from app.modules.quotes.schemas import OfferOut, OfferSort, QuoteIn, QuoteLine, QuoteOut
 from app.modules.requests import service as requests
 from app.modules.users.models import Role
 
@@ -54,6 +56,10 @@ def quote_out(quote: Quote, agreement: Agreement | None, now: datetime) -> Quote
         payment_terms=quote.payment_terms,
         service_method=quote.service_method,
         milestones=quote.milestones,
+        lines=[QuoteLine.model_validate(line) for line in quote.lines],
+        includes=quote.includes,
+        warranty_days=quote.warranty_days,
+        note=quote.note,
         valid_until=quote.valid_until,
         expired=is_expired(quote, now),
         created_at=quote.created_at,
@@ -127,6 +133,10 @@ async def create(
         payment_terms=data.payment_terms,
         service_method=data.service_method.value,
         milestones=[m.model_dump() for m in data.milestones],
+        lines=[line.model_dump(mode="json") for line in data.lines],
+        includes=data.includes,
+        warranty_days=data.warranty_days,
+        note=data.note,
         valid_until=valid_until,
         created_at=now,
     )
@@ -250,3 +260,54 @@ async def withdraw(
     return await _decide(
         session, services, hub, caller, quote_id, as_role=Role.PROFESSIONAL, to=QuoteStatus.WITHDRAWN
     )
+
+
+# ---------------------------------------------------------------- comparing the offers on a request
+
+
+def _offer_key(sort: OfferSort, quote: Quote, row: SearchRow) -> tuple[Any, ...]:
+    profile = row.profile
+    steadied = professionals_repository.steadied_rating(profile)
+    best = (-steadied, -profile.completed_jobs)
+    first: dict[OfferSort, tuple[Any, ...]] = {
+        OfferSort.BEST: best,
+        # Amounts in different currencies can't be compared, so each currency keeps together.
+        OfferSort.PRICE: (quote.currency, quote.total_minor, *best),
+        OfferSort.RATING: (-profile.rating_avg, -profile.rating_count),
+        OfferSort.NEAREST: (row.distance_km is None, row.distance_km or 0.0, *best),
+    }
+    return (*first[sort], quote.created_at, quote.id)
+
+
+async def offers(
+    session: AsyncSession,
+    services: Services,
+    caller: AuthContext,
+    request_id: uuid.UUID,
+    *,
+    sort: OfferSort,
+    limit: int,
+    offset: int,
+) -> tuple[list[OfferOut], int]:
+    """The live quotes on the caller's own request (at most one per professional)."""
+    request = await requests.get_request(session, request_id)
+    if request is None or not (caller.is_admin or request.customer_id == caller.user_id):
+        raise NotFound("Service request not found.")
+    live = await repository.live_for_request(session, request.id, services.clock.now())
+    rows = {
+        row.profile.id: row
+        for row in await professionals_repository.rows_for(
+            session,
+            [q.professional_id for q in live],
+            await requests.reference_point(session, request),
+        )
+    }
+    ordered = sorted(live, key=lambda q: _offer_key(sort, q, rows[q.professional_id]))
+    page = ordered[offset : offset + limit]
+    people = {
+        p.id: p for p in await professionals.present_many(session, [rows[q.professional_id] for q in page])
+    }
+    return [
+        OfferOut(quote=out, professional=people[out.professional_id])
+        for out in await present(session, services, page)
+    ], len(ordered)

@@ -6,13 +6,41 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import CallerDep, HubDep, ServicesDep, SessionDep
 from app.core.errors import error_responses
+from app.core.pagination import PageDep, set_page_headers
 from app.modules.bookings import idempotency
 from app.modules.bookings import service as bookings
 from app.modules.bookings.schemas import AcceptQuoteIn, BookingBundle
 from app.modules.quotes import service
-from app.modules.quotes.schemas import QuoteIn, QuoteOut, RejectIn
+from app.modules.quotes.schemas import OfferOut, OfferSort, QuoteIn, QuoteOut, RejectIn
 
 router = APIRouter(prefix="/quotes", tags=["quotes"])
+# Quotes sit above requests in the module graph, so this request route lives here.
+request_router = APIRouter(prefix="/service-requests", tags=["quotes"])
+
+
+@request_router.get(
+    "/{request_id}/quotes",
+    responses=error_responses(401, 404, 422),
+    summary="Compare the live offers on your request",
+    description=(
+        "`BEST` weighs the rating by how many reviews there are, `PRICE` is lowest first, `RATING` is the "
+        "plain rating, `NEAREST` is distance from the job (or its campus)."
+    ),
+)
+async def request_quotes(
+    request_id: uuid.UUID,
+    response: Response,
+    caller: CallerDep,
+    session: SessionDep,
+    services: ServicesDep,
+    page: PageDep,
+    sort: OfferSort = OfferSort.BEST,
+) -> list[OfferOut]:
+    items, total = await service.offers(
+        session, services, caller, request_id, sort=sort, limit=page.limit, offset=page.offset
+    )
+    set_page_headers(response, page=page, total=total, returned=len(items))
+    return items
 
 
 @router.post(

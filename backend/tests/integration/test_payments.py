@@ -794,8 +794,10 @@ async def test_action_guards(
     assert start.status_code == 409  # not funded yet
     bundle = await fund(client, chain, reconciler, deal)
     escrow_id = bundle["escrow"]["id"]
-    early = await client.post(f"{API}/escrows/{escrow_id}/release", json={}, headers=deal.customer.headers)
-    assert early.json()["code"] == "RELEASE_NOT_ALLOWED"
+    early = await client.post(
+        f"{API}/escrows/{escrow_id}/release", json={}, headers=deal.professional.headers
+    )
+    assert early.status_code == 403  # nobody can release the money to themselves
     assert (
         await client.post(f"{API}/escrows/{escrow_id}/refund", json={}, headers=deal.customer.headers)
     ).status_code == 403

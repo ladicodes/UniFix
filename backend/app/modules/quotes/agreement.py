@@ -16,7 +16,7 @@ from typing import Any
 
 import rfc8785
 
-SCHEMA = "unifix.agreement.v1"
+SCHEMA = "unifix.agreement.v2"  # v2 adds lines, includes, warranty_days and note
 DISPUTE_POLICY = "unifix.dispute-policy.v1"
 
 
@@ -44,10 +44,16 @@ def build_document(
     service_method: str,
     payment_terms: str,
     milestones: list[dict[str, Any]],
+    lines: list[dict[str, Any]],
+    includes: list[str],
+    warranty_days: int | None,
+    note: str,
     accepted_at: datetime,
 ) -> dict[str, Any]:
     if total_minor != labour_minor + materials_minor:
         raise ValueError("total_minor must equal labour_minor + materials_minor")
+    if lines and total_minor != sum(int(line["amount_minor"]) for line in lines):
+        raise ValueError("lines must add up to total_minor")
     return {
         "schema": SCHEMA,
         "agreement_id": str(agreement_id),
@@ -68,6 +74,13 @@ def build_document(
         "service_method": service_method,
         "payment_terms": payment_terms,
         "milestones": [{"title": str(m["title"]), "percent": int(m["percent"])} for m in milestones],
+        "lines": [
+            {"name": str(x["name"]), "amount_minor": int(x["amount_minor"]), "kind": str(x["kind"])}
+            for x in lines
+        ],
+        "includes": [str(promise) for promise in includes],
+        "warranty_days": warranty_days,
+        "note": note,
         "dispute_policy": DISPUTE_POLICY,
         "accepted_at": _timestamp(accepted_at),
     }

@@ -34,6 +34,13 @@ FIXED: dict[str, Any] = {
     "service_method": "PRO_TO_CUSTOMER",
     "payment_terms": "Single payment held in escrow",
     "milestones": [{"title": "Repair", "percent": 100}],
+    "lines": [
+        {"name": "New screen", "amount_minor": 1_000_000, "kind": "PART"},
+        {"name": "Fitting", "amount_minor": 2_500_000, "kind": "WORK"},
+    ],
+    "includes": ["New part covered for 60 days"],
+    "warranty_days": 60,
+    "note": "I can come today.",
     "accepted_at": datetime(2026, 11, 17, 10, 30, 0, 123456, tzinfo=UTC),
 }
 
@@ -55,18 +62,25 @@ def test_any_term_change_changes_the_hash() -> None:
     base = agreement.digest(agreement.canonicalize(agreement.build_document(**FIXED)))
     for field, value in [
         ("labour_minor", 2_500_001),
+        ("includes", []),
+        ("warranty_days", 59),
+        ("note", ""),
+        ("lines", []),
         ("title", "Replace iPhone 13 screen."),
         ("quote_version", 3),
     ]:
         changed = {**FIXED, field: value}
         if field == "labour_minor":
             changed["total_minor"] = 3_500_001
+            changed["lines"] = [FIXED["lines"][0], {**FIXED["lines"][1], "amount_minor": 2_500_001}]
         assert agreement.digest(agreement.canonicalize(agreement.build_document(**changed))) != base
 
 
 def test_total_must_equal_sum() -> None:
     with pytest.raises(ValueError, match="total_minor"):
         agreement.build_document(**{**FIXED, "total_minor": 1})
+    with pytest.raises(ValueError, match="lines must add up"):
+        agreement.build_document(**{**FIXED, "lines": FIXED["lines"][:1]})
 
 
 def test_rfc8785_number_and_escape_vectors() -> None:

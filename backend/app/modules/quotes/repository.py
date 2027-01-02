@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +38,17 @@ async def pending_in_conversation(session: AsyncSession, conversation_id: uuid.U
 
 async def for_conversation(session: AsyncSession, conversation_id: uuid.UUID) -> Sequence[Quote]:
     statement = select(Quote).where(Quote.conversation_id == conversation_id).order_by(Quote.version)
+    return (await session.execute(statement)).scalars().all()
+
+
+async def live_for_request(
+    session: AsyncSession, service_request_id: uuid.UUID, now: datetime
+) -> Sequence[Quote]:
+    statement = select(Quote).where(
+        Quote.service_request_id == service_request_id,
+        Quote.status == QuoteStatus.PENDING.value,
+        Quote.valid_until > now,
+    )
     return (await session.execute(statement)).scalars().all()
 
 

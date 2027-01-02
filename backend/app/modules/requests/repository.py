@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, exists, func, insert, or_, select
+from sqlalchemy import and_, delete, exists, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.chat.models import Conversation
@@ -92,15 +92,17 @@ async def feed(
     limit: int,
     offset: int,
 ) -> tuple[Sequence[ServiceRequest], int]:
-    """Open, unexpired requests in the professional's categories; campus requests need a campus match."""
+    """Open, unexpired requests: sent to this person, or to everyone in their categories and campuses."""
     conditions = [
         ServiceRequest.status == RequestStatus.OPEN.value,
         ServiceRequest.expires_at > now,
-        ServiceRequest.category_id.in_(category_ids),
-        or_(ServiceRequest.campus_id.is_(None), ServiceRequest.campus_id.in_(campus_ids)),
         or_(
-            ServiceRequest.target_professional_id.is_(None),
             ServiceRequest.target_professional_id == professional_id,
+            and_(
+                ServiceRequest.target_professional_id.is_(None),
+                ServiceRequest.category_id.in_(category_ids),
+                or_(ServiceRequest.campus_id.is_(None), ServiceRequest.campus_id.in_(campus_ids)),
+            ),
         ),
     ]
     rows = (

@@ -5,7 +5,18 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Integer, Numeric, String, Table, Text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Table,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, Timestamps, UUIDPrimaryKey, enum_check
@@ -13,6 +24,7 @@ from app.core.db import Base, Timestamps, UUIDPrimaryKey, enum_check
 
 class RequestStatus(StrEnum):
     OPEN = "OPEN"
+    PAUSED = "PAUSED"  # the customer wants no new offers for now
     BOOKED = "BOOKED"
     CANCELLED = "CANCELLED"
     EXPIRED = "EXPIRED"
@@ -29,6 +41,9 @@ class ServiceRequest(UUIDPrimaryKey, Timestamps, Base):
             name="window_order",
         ),
         CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="coordinates_paired"),
+        CheckConstraint("estimate_minor > 0", name="estimate_positive"),
+        CheckConstraint("estimate_currency IN ('NGN', 'GHS')", name="estimate_currency_valid"),
+        CheckConstraint("(estimate_minor IS NULL) = (estimate_currency IS NULL)", name="estimate_paired"),
         Index("ix_service_requests_feed", "status", "category_id", "campus_id", "created_at"),
         Index("ix_service_requests_customer", "customer_id", "created_at"),
         Index("ix_service_requests_created_at", "created_at"),
@@ -52,6 +67,9 @@ class ServiceRequest(UUIDPrimaryKey, Timestamps, Base):
     longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     preferred_start: Mapped[datetime | None] = mapped_column()
     preferred_end: Mapped[datetime | None] = mapped_column()
+    # What the customer hopes to pay. Shown to repairers, never a limit.
+    estimate_minor: Mapped[int | None] = mapped_column(BigInteger)
+    estimate_currency: Mapped[str | None] = mapped_column(String(3))
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=RequestStatus.OPEN.value)
     expires_at: Mapped[datetime] = mapped_column(nullable=False)
 

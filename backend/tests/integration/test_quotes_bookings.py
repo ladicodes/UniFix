@@ -147,7 +147,7 @@ async def test_accept_creates_booking_with_verifiable_agreement(
     document = json.loads(proof["agreement_json"])
     assert document["booking_id"] == booking["id"]
     assert document["total_minor"] == 3_500_000
-    assert document["schema"] == "unifix.agreement.v1"
+    assert document["schema"] == "unifix.agreement.v2"
 
     pro_view = (await client.get(f"{API}/bookings/{booking['id']}", headers=pro.headers)).json()
     assert pro_view["booking"]["address"] is None  # revealed only after funding

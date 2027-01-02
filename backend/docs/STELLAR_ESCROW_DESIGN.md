@@ -253,11 +253,13 @@ fn set_admin(env, a: Address) -> Result<(), Error>;     // admin auth
 
 ```jsonc
 // 1. agreement (written when the quote is accepted) → agreements.terms_hash = agreement_hash
-{ "schema": "unifix.agreement.v1", "agreement_id": "…", "booking_id": "…", "quote_id": "…", "quote_version": 2,
+{ "schema": "unifix.agreement.v2", "agreement_id": "…", "booking_id": "…", "quote_id": "…", "quote_version": 2,
   "conversation_id": "…", "service_request_id": null, "customer_id": "…", "professional_id": "…",
   "title": "…", "description": "…", "labour_minor": 2500000, "materials_minor": 1000000, "total_minor": 3500000,
   "currency": "NGN", "completion_date": "2026-11-20", "service_method": "PRO_TO_CUSTOMER",
-  "payment_terms": "…", "milestones": [{"title": "…", "percent": 100}], "dispute_policy": "unifix.dispute-policy.v1",
+  "payment_terms": "…", "milestones": [{"title": "…", "percent": 100}],
+  "lines": [{"name": "Drain pump", "amount_minor": 1000000, "kind": "PART"}, {"name": "Fitting", "amount_minor": 2500000, "kind": "WORK"}],
+  "includes": ["New part covered for 60 days"], "warranty_days": 60, "note": "…", "dispute_policy": "unifix.dispute-policy.v1",
   "accepted_at": "2026-11-17T10:30:00Z" }
 
 // 2. escrow terms (written at escrow preparation) → passed to fund() as terms_hash

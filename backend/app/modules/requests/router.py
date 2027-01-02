@@ -94,3 +94,36 @@ async def cancel_request(
     request_id: uuid.UUID, caller: CallerDep, session: SessionDep, services: ServicesDep
 ) -> ServiceRequestOut | ServiceRequestOwnerOut:
     return await service.cancel(session, services, caller, request_id)
+
+
+@router.post(
+    "/{request_id}/pause",
+    responses=error_responses(401, 403, 404, 409),
+    summary="Stop new offers on your request for now (owner)",
+)
+async def pause_request(
+    request_id: uuid.UUID, caller: CallerDep, session: SessionDep, services: ServicesDep
+) -> ServiceRequestOut | ServiceRequestOwnerOut:
+    return await service.set_paused(session, services, caller, request_id, paused=True)
+
+
+@router.post(
+    "/{request_id}/resume",
+    responses=error_responses(401, 403, 404, 409),
+    summary="Let offers in again (owner)",
+)
+async def resume_request(
+    request_id: uuid.UUID, caller: CallerDep, session: SessionDep, services: ServicesDep
+) -> ServiceRequestOut | ServiceRequestOwnerOut:
+    return await service.set_paused(session, services, caller, request_id, paused=False)
+
+
+@router.post(
+    "/{request_id}/ask-others",
+    responses=error_responses(401, 403, 404, 409),
+    summary="Open a request sent to one person to everyone who does that work (owner)",
+)
+async def ask_others(
+    request_id: uuid.UUID, caller: CallerDep, session: SessionDep, services: ServicesDep
+) -> ServiceRequestOut | ServiceRequestOwnerOut:
+    return await service.ask_others(session, services, caller, request_id)

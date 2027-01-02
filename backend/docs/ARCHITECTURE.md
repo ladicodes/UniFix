@@ -273,6 +273,7 @@ The escrow is later bound to this agreement through the escrow-terms hash stored
 | `FUNDED` | `IN_PROGRESS` | professional | — (off-chain only) |
 | `FUNDED`/`IN_PROGRESS` | `COMPLETION_SUBMITTED` | reconciler | `completion_submitted` event confirmed; evidence recorded off-chain first, with `evidence_hash` on-chain |
 | `COMPLETION_SUBMITTED` | `COMPLETED` | reconciler | `released` event (customer, or `Timeout` auto-release) |
+| `FUNDED`/`IN_PROGRESS` | `COMPLETED` | reconciler | `released` event: the customer marked the job completed without waiting for the professional |
 | `FUNDED`/`IN_PROGRESS`/`COMPLETION_SUBMITTED` | `REFUNDED` | reconciler | `refunded` event (professional refund, or `Timeout` after `refund_after` in Funded) |
 | `FUNDED`/`IN_PROGRESS`/`COMPLETION_SUBMITTED` | `DISPUTED` | reconciler | `disputed` event. The off-chain dispute record blocks release and refund **preparation** at once (concessions excepted) |
 | `DISPUTED` | `COMPLETED`/`REFUNDED`/`RESOLVED` | reconciler | `released` / `refunded` / `resolved` event: arbiter decision or a party's wallet-signed concession. No timeout exit (STELLAR_ESCROW_DESIGN §4.5) |

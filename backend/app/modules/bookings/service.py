@@ -246,7 +246,9 @@ async def accept_quote(
         raise NotFound("Quote not found.")
     service_request = None
     if unlocked.service_request_id is not None:
-        service_request = await requests.require_open_for_quote(session, unlocked.service_request_id, now)
+        service_request = await requests.require_open_for_quote(
+            session, unlocked.service_request_id, now, accepting=True
+        )
     await chat.lock_conversation(session, unlocked.conversation_id)
     quote = await quotes_repository.get(session, quote_id, for_update=True)
     assert quote is not None
@@ -278,6 +280,10 @@ async def accept_quote(
         service_method=quote.service_method,
         payment_terms=quote.payment_terms,
         milestones=quote.milestones,
+        lines=quote.lines,
+        includes=quote.includes,
+        warranty_days=quote.warranty_days,
+        note=quote.note,
         accepted_at=now,
     )
     canonical = agreements.canonicalize(document)

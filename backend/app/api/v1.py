@@ -22,6 +22,7 @@ from app.modules.payments import reconciler
 from app.modules.payments import service as payments_service
 from app.modules.payments.router import router as payments_router
 from app.modules.professionals.router import router as professionals_router
+from app.modules.quotes.router import request_router as request_quotes_router
 from app.modules.quotes.router import router as quotes_router
 from app.modules.requests import service as requests_service
 from app.modules.requests.router import router as requests_router
@@ -44,6 +45,7 @@ for module_router in (
     chat_router,
     calls_router,
     requests_router,
+    request_quotes_router,
     quotes_router,
     bookings_router,
     wallets_router,

@@ -204,7 +204,7 @@ Used for access control, unread counts and read receipts.
 ### Issue 3 — Requests, quotes, agreements, bookings
 
 **service_requests**
-`id, customer_id FK, category_id FK, campus_id FK NULL, title, description, item, location_text, latitude NULL, longitude NULL (private), preferred_start, preferred_end, status (OPEN|BOOKED|CANCELLED|EXPIRED), expires_at, created_at, updated_at`.
+`id, customer_id FK, category_id FK, campus_id FK NULL, title, description, item, location_text, latitude NULL, longitude NULL (private), preferred_start, preferred_end, estimate_minor bigint NULL, estimate_currency NULL (both or neither), status (OPEN|PAUSED|BOOKED|CANCELLED|EXPIRED), expires_at, created_at, updated_at`.
 Index `(status, category_id, campus_id, created_at DESC)`.
 
 **service_request_media** `(request_id, file_id)` PK, `sort_order`.
@@ -218,7 +218,8 @@ Index `(status, category_id, campus_id, created_at DESC)`.
 | status | `PENDING` \| `ACCEPTED` \| `REJECTED` \| `SUPERSEDED` \| `WITHDRAWN` |
 | title, description | |
 | labour_minor, materials_minor, total_minor bigint | `CHECK total = labour + materials`, `CHECK labour >= 0 AND materials >= 0 AND total > 0` |
-| currency, completion_date date, payment_terms, service_method (`customer_to_pro`\|`pro_to_customer`\|`either`\|`remote`), milestones jsonb | |
+| currency, completion_date date, payment_terms, service_method (`customer_to_pro`\|`pro_to_customer`\|`either`\|`remote`\|`collect_and_return`\|`while_you_wait`), milestones jsonb | |
+| lines jsonb, includes jsonb, warranty_days int NULL, note | The price line by line; the API checks the sums |
 | valid_until, created_at, responded_at | |
 
 Constraint: `UNIQUE (conversation_id) WHERE status = 'PENDING'`, so a conversation has at most one live quote.

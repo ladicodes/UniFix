@@ -25,12 +25,20 @@ class ServiceMethod(StrEnum):
     PRO_TO_CUSTOMER = "PRO_TO_CUSTOMER"
     EITHER = "EITHER"
     REMOTE = "REMOTE"
+    COLLECT_AND_RETURN = "COLLECT_AND_RETURN"
+    WHILE_YOU_WAIT = "WHILE_YOU_WAIT"
+
+
+class LineKind(StrEnum):
+    PART = "PART"
+    WORK = "WORK"
 
 
 QUOTE_TERM_COLUMNS = (
     "conversation_id", "service_request_id", "professional_id", "customer_id", "version", "title",
     "description", "labour_minor", "materials_minor", "total_minor", "currency", "completion_date",
     "payment_terms", "service_method", "milestones", "valid_until", "created_at",
+    "lines", "includes", "warranty_days", "note",
 )  # fmt: skip
 
 
@@ -45,6 +53,7 @@ class Quote(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("labour_minor >= 0 AND materials_minor >= 0", name="amounts_non_negative"),
         CheckConstraint("total_minor = labour_minor + materials_minor", name="total_is_sum"),
         CheckConstraint("total_minor > 0", name="total_positive"),
+        CheckConstraint("warranty_days >= 0", name="warranty_days_non_negative"),
         Index("uq_quotes_conversation_version", "conversation_id", "version", unique=True),
         Index(
             "uq_quotes_one_pending_per_conversation",
@@ -79,6 +88,10 @@ class Quote(UUIDPrimaryKey, Timestamps, Base):
     payment_terms: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
     service_method: Mapped[str] = mapped_column(String(24), nullable=False)
     milestones: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    includes: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    warranty_days: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(String(1000), nullable=False, server_default="")
     valid_until: Mapped[datetime] = mapped_column(nullable=False)
     responded_at: Mapped[datetime | None] = mapped_column()
 

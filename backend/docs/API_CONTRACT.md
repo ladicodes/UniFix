@@ -343,12 +343,15 @@ Calls: the backend handles session state and relays signaling only. `ice_servers
 
 | Method | Path | Who | Body → Response |
 |---|---|---|---|
-| POST | `/service-requests` | customer | `{category_id, title, description, item?, campus_id?, location_text?, preferred_start?, preferred_end?, media_file_ids?, target_professional_id?}` → `201 ServiceRequest` |
+| POST | `/service-requests` | customer | `{category_id, title, description, item?, campus_id?, location_text?, preferred_start?, preferred_end?, media_file_ids?, target_professional_id?, estimate_minor?, estimate_currency?}` → `201 ServiceRequest` |
 | GET | `/service-requests/mine` | customer | `ServiceRequest[]` |
 | GET | `/service-requests/feed` | professional | `ServiceRequest[]` (approximate location only) |
 | GET | `/service-requests/{id}` | owner / eligible professional | `ServiceRequest` |
 | POST | `/service-requests/{id}/respond` | professional | `{message}` → `201 Conversation` |
 | POST | `/service-requests/{id}/cancel` | owner | `ServiceRequest` |
+| POST | `/service-requests/{id}/pause`, `/resume` | owner | `ServiceRequest` |
+| POST | `/service-requests/{id}/ask-others` | owner | clears `target_professional_id` → `ServiceRequest` |
+| GET | `/service-requests/{id}/quotes` | owner / admin | `sort=BEST\|PRICE\|RATING\|NEAREST, limit, offset` → `{quote: Quote, professional: Professional}[]` |
 | POST | `/quotes` | professional | `QuoteInput` → `201 Quote` |
 | POST | `/quotes/{id}/withdraw` | professional | `Quote` |
 | POST | `/quotes/{id}/accept` 💰 | customer | `201 Booking` |
@@ -363,12 +366,14 @@ Calls: the backend handles session state and relays signaling only. `ice_servers
 
 ```ts
 QuoteInput = { conversation_id; title; description; labour_minor: number; materials_minor: number; currency: "NGN"|"GHS";
-               completion_date; payment_terms; service_method?: "CUSTOMER_TO_PRO"|"PRO_TO_CUSTOMER"|"EITHER"|"REMOTE";
-               milestones?: { title; percent }[]; valid_until? }
+               completion_date; payment_terms; service_method?: "CUSTOMER_TO_PRO"|"PRO_TO_CUSTOMER"|"EITHER"|"REMOTE"|"COLLECT_AND_RETURN"|"WHILE_YOU_WAIT";
+               milestones?: { title; percent }[]; lines?: QuoteLine[]; includes?: string[]; warranty_days?: number; note?: string;
+               valid_until? }
+QuoteLine = { name; amount_minor: number; kind: "PART"|"WORK" }
 Quote = { id; conversation_id; service_request_id: string | null; professional_id; customer_id; version;
           status: "PENDING"|"ACCEPTED"|"REJECTED"|"SUPERSEDED"|"WITHDRAWN";
           title; description; labour_minor; materials_minor; total_minor; currency; completion_date;
-          payment_terms; service_method; milestones; created_at; accepted_at: string | null; agreement_hash: string | null }
+          payment_terms; service_method; milestones; lines; includes; warranty_days: number | null; note; created_at; accepted_at: string | null; agreement_hash: string | null }
 Booking = { id; quote_id; agreement_id; agreement_hash; conversation_id; customer_id; professional_id; title;
             address: string | null; status: BookingStatus; amount_minor; currency; created_at;
             escrow_id: string | null; completion: Completion | null; dispute_id: string | null; review_id: string | null;
@@ -378,7 +383,7 @@ BookingStatus = "PENDING_PAYMENT"|"FUNDED"|"IN_PROGRESS"|"COMPLETION_SUBMITTED"|
 TimelineEvent = { at; label; actor: "CUSTOMER"|"PROFESSIONAL"|"SYSTEM"|"CHAIN"|"ADMIN" }
 BookingBundle = { booking; quote; escrow: Escrow | null; professional; customer: PublicUser;
                   dispute: Dispute | null; review: Review | null; allowed_actions: AllowedAction[] }
-AllowedAction = "FUND"|"CANCEL"|"START"|"SUBMIT_COMPLETION"|"APPROVE_RELEASE"|"REFUND"|"EXTEND_DEADLINE"
+AllowedAction = "FUND"|"CANCEL"|"START"|"SUBMIT_COMPLETION"|"APPROVE_RELEASE"|"MARK_COMPLETED"|"REFUND"|"EXTEND_DEADLINE"
               | "REQUEST_CANCELLATION"|"DECLINE_CANCELLATION"|"OPEN_DISPUTE"|"CONCEDE_RELEASE"|"CONCEDE_REFUND"|"REVIEW"
 ```
 
@@ -404,6 +409,11 @@ Implementation notes (Issue #3):
   - The owner's view (`ServiceRequestOwnerOut`) adds `location_text`, `latitude`, `longitude`, `target_professional_id` and `conversation_ids`.
   - Request photos (`REQUEST_MEDIA`) are visible to the owner, admins and eligible or responding professionals only.
 - **Feed rules.** Open, unexpired (14-day) requests in your categories (a parent category includes its sub-categories). A campus-bound request needs a campus you serve. A targeted request is shown only to its target.
+- **Lines** (Issue #38). Up to 12. `PART` lines must add up to `materials_minor` and `WORK` lines to `labour_minor`, or the quote is refused with `422`. `includes` holds up to 8 promises. Lines, promises, warranty and note are all in the agreement (`unifix.agreement.v2`) and its hash. Agreements already made stay `v1`.
+- **Comparing offers.** One row per live quote. `BEST` weighs the rating by the number of reviews, `RATING` is the plain rating. `professional.distance_km` is measured from the job, else its campus; unknown distances go last.
+- **Estimate.** `estimate_minor` is what the customer hopes to pay. Repairers see it, and may ask for more.
+- **Pausing.** A `PAUSED` request leaves the feed. Responding to it or quoting on it returns `409 REQUEST_PAUSED`. Offers already made can still be accepted.
+- **Asking one person.** A targeted request reaches that person whatever trades and campuses they list, and nobody else. `ask-others` opens it to everyone who matches.
 - **Cancellation requests** (`/bookings/{id}/cancellation-requests`) are Batch 2 (Issue 6), because they only apply after funding.
 
 ## 8. Wallets — Issue 5
@@ -435,6 +445,7 @@ Both parties need a verified wallet before funding.
 - Errors: `400 TX_MISMATCH`, `409 TX_EXPIRED`, `409 TX_IN_FLIGHT`, `409 NOTHING_PREPARED`, `409 BOOKING_NOT_PAYABLE`, `409 ALREADY_FUNDED`, `409 WALLET_REQUIRED`, `409 PROFESSIONAL_WALLET_MISSING`, `409 WALLET_NO_TRUSTLINE`, `409 SAME_WALLET`, `409 FX_RATE_UNAVAILABLE`, `409 DEADLINE_TOO_FAR`, `409 RELEASE_NOT_ALLOWED`, `409 REFUND_NOT_ALLOWED`, `409 EXTEND_NOT_ALLOWED`, `400 INVALID_DEADLINE`, `409 FUNDING_IN_PROGRESS` (cancelling while a payment may land), `409 CANCELLATION_OPEN`, `403 EMAIL_NOT_VERIFIED`, `502 CONTRACT_<ERROR>` (the contract refused it in simulation, e.g. `CONTRACT_INVALID_STATE`), `502 CHAIN_REJECTED`, `503 CHAIN_UNAVAILABLE`, `503 ESCROW_NOT_CONFIGURED`. No state changes on any 4xx/5xx.
 - `GET /bookings/{id}/completion` returns the latest evidence (`evidence_json` is the exact canonical bytes behind `evidence_hash`). `Receipt` also carries `payload_json`, the exact bytes behind `payload_hash`.
 - `BookingBundle.escrow` is the `Escrow` below (or `null`). `allowed_actions` adds `FUND`, `SUBMIT_COMPLETION`, `APPROVE_RELEASE`, `REFUND`, `EXTEND_DEADLINE`, `REQUEST_CANCELLATION`, `DECLINE_CANCELLATION`; `CANCEL` disappears while a funding transaction is in flight.
+- **Marking a job completed** (Issue #38): from `FUNDED` or `IN_PROGRESS` the customer may call the same `/escrows/{id}/release` without waiting for completion to be submitted (`MARK_COMPLETED` in `allowed_actions`). It is refused with `409 DISPUTE_OPEN` while a dispute is open.
 - `GET /bookings/{id}/agreement` adds `escrow_terms_json` and `terms_hash` once an escrow is prepared.
 
 Every chain action is **prepare → sign in Freighter → submit**. Keep polling `GET /bookings/{id}` while `escrow.reconciliation === "PENDING_CONFIRMATION"`.

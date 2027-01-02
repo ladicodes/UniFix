@@ -174,6 +174,28 @@ async def search(session: AsyncSession, filters: SearchFilters) -> tuple[list[Se
     return rows, total
 
 
+def steadied_rating(profile: ProfessionalProfile) -> float:
+    """The rating ``SortOrder.BEST`` uses: a few reviews count for less than many."""
+    count = profile.rating_count
+    return (count * float(profile.rating_avg) + _PRIOR_REVIEWS * _PRIOR_MEAN) / (count + _PRIOR_REVIEWS)
+
+
+async def rows_for(
+    session: AsyncSession, professional_ids: Sequence[uuid.UUID], reference: tuple[float, float] | None
+) -> list[SearchRow]:
+    """These professionals, listed or not, with how far each is from ``reference``."""
+    distance = _distance(reference) if reference else cast(null(), Float)
+    statement = (
+        select(ProfessionalProfile, User, distance.label("distance_km"))
+        .join(User, User.id == ProfessionalProfile.user_id)
+        .where(ProfessionalProfile.id.in_(professional_ids))
+    )
+    return [
+        SearchRow(profile=row[0], user=row[1], distance_km=round(row[2], 1) if row[2] is not None else None)
+        for row in (await session.execute(statement)).all()
+    ]
+
+
 async def distance_to(
     session: AsyncSession, professional_id: uuid.UUID, reference: tuple[float, float]
 ) -> float | None:
