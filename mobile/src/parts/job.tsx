@@ -1,21 +1,26 @@
 import { router } from "expo-router";
-import { Check, MessageCircle, Phone, TriangleAlert } from "lucide-react-native";
+import { Check, MessageCircle, Phone, Star, Trash2, TriangleAlert } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { startCall, type Who } from "@/lib/call";
+import { expectCall, startCall, type Who } from "@/lib/call";
 import { tradeOf, type TradeSlug } from "@/lib/campus";
 import { firstName, nextUp, totalOf, updateJob, type Job, type Stage } from "@/lib/jobs";
+import { forget, useOffers } from "@/lib/offers";
 import { takeDown, type Request } from "@/lib/requests";
-import { say, setStage, type ShopJob, type ShopStage } from "@/lib/shop";
-import { naira, testsFor } from "@/lib/words";
+import { finishJob, isFixed, setStage, type ShopJob, type ShopStage } from "@/lib/shop";
+import { chime } from "@/lib/sound";
+import { kindOf, linesOf } from "@/lib/kinds";
+import { naira } from "@/lib/words";
+import { Lines } from "@/parts/quote";
 import { printReceipt } from "@/parts/receipt";
 import { Slide } from "@/parts/slide";
+import { toast } from "@/parts/toast";
 import { C } from "@/theme";
-import { Button, Press, T, TextLink, thud, tick } from "@/ui";
+import { Button, Face, Press, SmallButton, T, thud, tick } from "@/ui";
 
 const AT: Record<Stage, number> = { quoted: 0, working: 2, finished: 3, reported: 3, released: 5 };
-const SHOP_AT: Record<ShopStage, number> = { agreed: 1, working: 2, checking: 3 };
+const SHOP_AT: Record<ShopStage, number> = { agreed: 1, working: 2, checking: 3, paid: 5 };
 
 /** Where a job has got to, down a line, with the times it has so far. */
 const Track = ({ steps, at }: { steps: [name: string, when?: string][]; at: number }) => (
@@ -75,10 +80,10 @@ const Reach = ({ name, who, wrong }: { name: string; who: Who; wrong?: { words: 
   </View>
 );
 
-export const Checklist = ({ trade, title, ticked, onTick }: { trade: TradeSlug; title: string; ticked: string[]; onTick: (t: string[]) => void }) => (
+export const Checklist = ({ what, trade, title, ticked, onTick }: { what: string; trade: TradeSlug; title: string; ticked: string[]; onTick: (t: string[]) => void }) => (
   <View>
     <T medium>{title}</T>
-    {testsFor(trade).map((t) => {
+    {kindOf(what, trade).tests.map((t) => {
       const on = ticked.includes(t);
       return (
         <Press
@@ -125,16 +130,18 @@ export function JobTag({ job, onAct }: { job: Job; onAct: () => void }) {
     thud();
     onAct();
     updateJob(job.id, () => ({ stage: next }));
+    // So there's something to answer: whoever you picked rings once, when they've been paid in.
+    if (next === "working" && job.chosen) expectCall({ id: job.id, side: "job", person: job.person, about: job.what, trade: job.trade, fixed: false }, 12_000);
     printReceipt(job, next === "released" ? "out" : "in");
   };
-  const left = testsFor(job.trade).length - ticked.length;
+  const left = kindOf(job.what, job.trade).tests.length - ticked.length;
   const said = job.messages.findLast((m) => m.from === "them" && m.text);
   const line = {
     quoted: `${job.record}.`,
-    working: "When it’s done you get 72 hours to check it.",
+    working: `When ${name} is done, mark it here. They’re paid once you’ve checked it.`,
     finished: "Try it before you pay. Report a problem and the money stays held.",
     reported: "Your money stays held until it’s settled.",
-    released: "Thanks for checking it. They’ll get your money today.",
+    released: `${name} gets ${total} today.`,
   }[stage];
   const wrong =
     stage === "finished" || stage === "working"
@@ -147,7 +154,7 @@ export function JobTag({ job, onAct }: { job: Job; onAct: () => void }) {
       <Head over={job.what} money={total} title={nextUp(job)} text={line} />
       {stage === "finished" && (
         <>
-          <Checklist trade={job.trade} title="Try these first" ticked={ticked} onTick={setTicked} />
+          <Checklist what={job.what} trade={job.trade} title="Try these first" ticked={ticked} onTick={setTicked} />
           <View style={{ gap: 9 }}>
             <Slide warn={`${name} gets ${total}. You can’t take it back after this.`} onDone={() => to("released")}>{`Slide to pay ${name}`}</Slide>
             <T size={13} muted style={{ textAlign: "center" }}>
@@ -158,16 +165,30 @@ export function JobTag({ job, onAct }: { job: Job; onAct: () => void }) {
       )}
       {stage === "quoted" && (
         <>
-          <Split parts={job.parts} labour={job.labour} />
+          <Lines lines={linesOf(job.what, job.trade, job.parts, job.labour)} />
           <View style={{ gap: 9 }}>
-            <Slide warn={`${total} goes in the box. ${name} can’t take it until you say it’s done.`} onDone={() => to("working")}>{`Slide to pay in ${total}`}</Slide>
+            <Slide warn={`${total} goes in the vault. ${name} can’t take it until you say it’s done.`} onDone={() => to("working")}>{`Slide to pay in ${total}`}</Slide>
             <T size={13} muted style={{ textAlign: "center" }}>
-              It goes in the box. {name} can’t take it until you say it’s done.
+              It goes in the vault. {name} can’t take it until you say it’s done.
             </T>
           </View>
         </>
       )}
-      {stage !== "finished" && said && <Quoted text={said.text!} who={job.person} at={said.at} />}
+      {stage === "working" && (
+        <Button
+          onPress={() => {
+            thud();
+            onAct();
+            // The demo stands still on a Thursday at 09:20, so 72 hours from now is always this.
+            updateJob(job.id, () => ({ stage: "finished", marked: true, gone: 0, paysOn: "Sunday at 09:20", times: { ...times, done: "Just now" } }));
+            toast(`Marked as completed. Try it, then pay ${name}.`);
+          }}
+        >
+          Mark as completed
+        </Button>
+      )}
+      {stage === "released" && <Rate name={name} stars={job.stars} onRate={(stars) => updateJob(job.id, () => ({ stars }))} />}
+      {stage !== "finished" && stage !== "released" && said && <Quoted text={said.text!} who={job.person} at={said.at} />}
       <Reach name={name} who={{ id: job.id, side: "job", person: job.person, about: job.what, trade: job.trade, fixed: stage === "finished" }} wrong={wrong} />
       {stage === "finished" && (
         <Countdown gone={job.gone ?? 0}>
@@ -191,26 +212,6 @@ export function JobTag({ job, onAct }: { job: Job; onAct: () => void }) {
   );
 }
 
-/** What the price is made of. */
-const Split = ({ parts, labour }: { parts: number; labour: number }) => (
-  <View style={{ flexDirection: "row", gap: 3 }}>
-    {(
-      [
-        ["Parts", parts, C.ink],
-        ["Work", labour, C.brand],
-      ] as const
-    ).map(([k, n, color]) => (
-      <View key={k} style={{ flexGrow: Math.max(n, 1200), flexBasis: 0 }}>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: color }} />
-        <T size={13} muted style={{ marginTop: 6 }}>
-          {k}
-        </T>
-        <T>{naira(n)}</T>
-      </View>
-    ))}
-  </View>
-);
-
 const Quoted = ({ text, who, at }: { text: string; who: string; at: string }) => (
   <View>
     <View style={s.said}>
@@ -222,17 +223,80 @@ const Quoted = ({ text, who, at }: { text: string; who: string; at: string }) =>
   </View>
 );
 
-export const RequestTag = ({ request: r }: { request: Request }) => (
-  <Animated.View entering={FadeIn.duration(260)} style={{ gap: 6 }}>
-    <Head over={`${tradeOf(r.trade).label}, ${r.spot}. ${r.when}`} title={r.what} text="Waiting for prices. They’ll arrive here, and you pick one." />
-    <TextLink onPress={() => takeDown(r.id)}>Take it down</TextLink>
-  </Animated.View>
+/** How it went, once they're paid. */
+const Rate = ({ name, stars, onRate }: { name: string; stars?: number; onRate: (n: number) => void }) => (
+  <View style={{ padding: 16, gap: 8, borderRadius: 15, backgroundColor: C.ground, alignItems: "center" }}>
+    <T medium accessibilityLiveRegion="polite">
+      {stars ? `You gave ${name} ${stars} ${stars === 1 ? "star" : "stars"}` : `How was ${name}?`}
+    </T>
+    <View accessibilityRole="radiogroup" style={{ flexDirection: "row" }}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Press
+          key={n}
+          sink={0.85}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: n === stars }}
+          accessibilityLabel={`${n} ${n === 1 ? "star" : "stars"}`}
+          onPress={() => {
+            tick();
+            onRate(n);
+            toast("Thanks. That helps the next person choose.");
+          }}
+          style={{ width: 46, height: 46, alignItems: "center", justifyContent: "center" }}
+        >
+          <Star size={29} strokeWidth={1.6} color={n <= (stars ?? 0) ? C.brand : "#9aa4bd"} fill={n <= (stars ?? 0) ? C.brand : "transparent"} />
+        </Press>
+      ))}
+    </View>
+  </View>
 );
+
+/** A job you've posted, and who has answered so far. */
+export function RequestTag({ request: r }: { request: Request }) {
+  const bids = useOffers().bids[r.id] ?? [];
+  const low = Math.min(...bids.map((b) => b.price));
+  return (
+    <Animated.View entering={FadeIn.duration(260)} style={{ gap: 18 }}>
+      <Head
+        over={`${tradeOf(r.trade).label}, ${r.spot}. ${r.when}`}
+        money={r.estimate ? naira(r.estimate) : undefined}
+        title={r.what}
+        text={r.to && bids.length ? `${r.to.name.split(" ")[0]} can do it for ${naira(low)}.` : bids.length ? `${bids.length} ${bids.length === 1 ? "offer" : "offers"}, from ${naira(low)}.${r.paused ? " Paused." : ""}` : r.paused ? "Paused. Nobody new can answer." : r.to ? `Waiting for ${r.to.name.split(" ")[0]} to send a price.` : `Asking ${tradeOf(r.trade).people} near you.`}
+      />
+      {bids.length > 0 && (
+        <View aria-hidden style={{ flexDirection: "row" }}>
+          {bids.slice(0, 6).map((b, i) => (
+            <View key={b.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 23, borderWidth: 3, borderColor: C.white }}>
+              <Face name={b.pro.name} size={40} color={i % 2 ? C.btn : C.brand} />
+            </View>
+          ))}
+        </View>
+      )}
+      <View style={{ gap: 4 }}>
+        <Button kind="blue" onPress={() => router.push(`/offers/${r.id}`)}>
+          {r.to ? (bids.length ? "See the price" : "See what you sent") : bids.length ? "See offers" : "Watch for offers"}
+        </Button>
+        <SmallButton
+          danger
+          icon={<Trash2 color={C.red} size={15} />}
+          style={{ alignSelf: "center", marginTop: 8 }}
+          onPress={() => {
+            takeDown(r.id);
+            forget(r.id);
+            toast("Job taken down.");
+          }}
+        >
+          Take it down
+        </SmallButton>
+      </View>
+    </Animated.View>
+  );
+}
 
 /** What hangs under the empty space at the end of the counter. */
 export const NextTag = ({ empty }: { empty: boolean }) => (
   <Animated.View entering={FadeIn.duration(260)} style={{ gap: 18 }}>
-    <Head over="Room for one more" title={empty ? "What’s broken?" : "Something else broken?"} text="Say what’s wrong and take a photo. People nearby send you a price, and posting is free." />
+    <Head over="Room for one more" title={empty ? "What’s broken?" : "Something else broken?"} text="Say what’s wrong and name your price. Technicians nearby answer, and you pick one." />
     <Button kind="blue" onPress={() => router.push("/post")}>
       Post a job
     </Button>
@@ -249,9 +313,13 @@ export function BenchTag({ job }: { job: ShopJob }) {
     setStage(job.id, next);
   };
   const done = () => {
-    if (ticked.length < testsFor(job.trade).length) return setShort(true);
-    say(job.id, { from: "you", at: "Now", text: `It’s done. I tested it: ${ticked.map((t) => t.toLowerCase()).join(", ")}.` });
-    to("checking");
+    if (ticked.length < kindOf(job.what, job.trade).tests.length) return setShort(true);
+    thud();
+    finishJob(job.id, `It’s done. I tested it: ${ticked.map((t) => t.toLowerCase()).join(", ")}.`, (j) => {
+      chime("good");
+      toast(`${j.customer} is happy. ${naira(j.price)} is yours.`);
+    });
+    toast(`${customer} has been told. They’ll try it now.`);
   };
   const gone = job.id === "redmi" ? 19 : 0;
   return (
@@ -259,11 +327,12 @@ export function BenchTag({ job }: { job: ShopJob }) {
       <Head
         over={`${job.what}, for ${customer}`}
         money={naira(job.price)}
-        title={stage === "agreed" ? `${customer} has paid in. You can start.` : stage === "working" ? `Finish it by ${job.due}.` : `${customer} is checking your work.`}
-        text={stage === "checking" ? `If ${customer} says nothing, you’re paid on ${job.paysOn}.` : job.fault}
+        title={stage === "agreed" ? `${customer} has paid in. You can start.` : stage === "working" ? /no rush/i.test(job.due) ? "Finish it when you can." : /^(today|tomorrow|this week)/i.test(job.due) ? `Finish it ${job.due.toLowerCase()}.` : `Finish it by ${job.due}.` : stage === "paid" ? `You’re paid, ${naira(job.price)}.` : `${customer} is checking your work.`}
+        text={stage === "paid" ? `${customer} tried it and said it’s good.` : stage === "checking" ? `If ${customer} says nothing, you’re paid on ${job.paysOn}.` : job.fault}
       />
       {stage === "working" && (
         <Checklist
+          what={job.what}
           trade={job.trade}
           title="Before you hand it back"
           ticked={ticked}
@@ -289,15 +358,15 @@ export function BenchTag({ job }: { job: ShopJob }) {
           It isn’t done yet
         </Button>
       )}
-      <Reach name={customer} who={{ id: job.id, side: "bench", person: customer, about: job.what, trade: job.trade, fixed: stage === "checking" }} />
+      <Reach name={customer} who={{ id: job.id, side: "bench", person: customer, about: job.what, trade: job.trade, fixed: isFixed(job) }} />
       <Track
         at={SHOP_AT[stage]}
         steps={[
           ["You agreed a price"],
           [`${customer} paid in`],
-          [stage === "checking" ? "You fixed it" : "You fix it", stage === "checking" ? undefined : `Due ${job.due}`],
-          [`${customer} checks it`, "72 hours"],
-          ["You’re paid", `By ${job.paysOn.split(" at ")[0]}`],
+          [isFixed(job) ? "You fixed it" : "You fix it", isFixed(job) ? undefined : `Due ${job.due}`],
+          [stage === "paid" ? `${customer} checked it` : `${customer} checks it`, stage === "paid" ? undefined : "72 hours"],
+          ["You’re paid", stage === "paid" ? "Just now" : /^three/.test(job.paysOn) ? "3 days after" : `By ${job.paysOn.split(" at ")[0]}`],
         ]}
       />
     </Animated.View>

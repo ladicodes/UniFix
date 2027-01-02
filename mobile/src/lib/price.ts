@@ -1,0 +1,14 @@
+import { sendPrice, type Ask } from "@/lib/shop";
+import type { Price } from "@/lib/kinds";
+import { chime } from "@/lib/sound";
+import { naira } from "@/lib/words";
+import { toast } from "@/parts/toast";
+
+/** Sends a customer your price, and tells you when they've paid in. */
+export function sendTo(ask: Ask, price: Price) {
+  sendPrice(ask.id, price, (job) => {
+    chime("good");
+    toast(`${job.customer} paid in ${naira(job.price)}. You can start.`);
+  });
+  toast(`Sent to ${ask.customer}.`);
+}

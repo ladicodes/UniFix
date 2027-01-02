@@ -7,6 +7,10 @@ export interface Me {
   campus: CampusSlug;
   hall: string;
   phone: string;
+  /** A picture of you, on this device. */
+  photo?: string;
+  /** The app’s own small sounds. */
+  sounds: boolean;
   tell: { prices: boolean; messages: boolean; checks: boolean };
 }
 interface Desk {
@@ -23,7 +27,7 @@ const START: Desk = {
   seen: { "laptop-hinge": 99, "standing-fan": 99, hinge: 99 },
   read: ["laptop-hinge:working", "standing-fan:released", "hinge:working"],
   saved: ["seyi-a"],
-  me: { campus: "unilag", hall: "Eni Njoku Hall", phone: "", tell: { prices: true, messages: true, checks: true } },
+  me: { campus: "unilag", hall: "Eni Njoku Hall", phone: "", sounds: true, tell: { prices: true, messages: true, checks: true } },
 };
 const KEY = "unifix.desk";
 let desk = START;
@@ -50,6 +54,9 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 export const useDesk = () => useSyncExternalStore(subscribe, () => desk, () => START);
+
+/** For code that isn’t on a screen. */
+export const deskNow = () => desk;
 
 export const setSide = (side: Desk["side"]) => change({ side });
 export const setMe = (me: Partial<Me>) => change({ me: { ...desk.me, ...me } });

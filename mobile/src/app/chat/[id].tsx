@@ -1,29 +1,36 @@
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { ArrowUp, ChevronLeft, ImagePlus, Mic, Phone, Video } from "lucide-react-native";
+import { ArrowRight, ArrowUp, ChevronLeft, ImagePlus, Mic, Phone, ReceiptText, Video } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { startCall } from "@/lib/call";
 import { markSeen } from "@/lib/desk";
 import { firstName, isHeld, totalOf, updateJob, type Job, type Message } from "@/lib/jobs";
+import { sumOfLines, type Price } from "@/lib/kinds";
 import { useThreads } from "@/lib/news";
 import { QUICK, send, stateOf, sumOf, whoOf, type Thread } from "@/lib/thread";
 import { naira } from "@/lib/words";
 import { C, FONT, SMALL_SHADOW } from "@/theme";
-import { Button, Cash, Face, Press, T, Thing, thud, tick } from "@/ui";
+import { Quote } from "@/parts/quote";
+import { printReceipt } from "@/parts/receipt";
+import { MicKey, Recorder, Voice } from "@/parts/voice";
+import { Vault } from "@/parts/vault";
+import { Button, Face, Press, T, Thing, thud, tick } from "@/ui";
 
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const thread = useThreads().find((t) => t.id === id);
+  const thread = useThreads(true).find((t) => t.id === id);
   return thread ? <Talk thread={thread} /> : <Redirect href="/messages" />;
 }
 
 function Talk({ thread: t }: { thread: Thread }) {
   const { top, bottom } = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
+  const [talking, setTalking] = useState(false);
+  const box = useRef<React.ComponentRef<typeof TextInput>>(null);
   const log = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const name = t.person.split(" ")[0]!;
   const count = t.messages.length;
@@ -39,7 +46,7 @@ function Talk({ thread: t }: { thread: Thread }) {
     const got = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
     if (!got.canceled) send(t, { from: "you", at: "Now", photo: got.assets[0]!.uri });
   };
-  const quick = QUICK[t.job ? t.job.stage : t.bench!.stage === "working" ? "bench" : t.bench!.stage];
+  const quick = QUICK[t.job ? t.job.stage : t.ask ? "ask" : t.bench!.stage === "working" ? "bench" : t.bench!.stage];
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.ground }}>
       <View style={{ paddingTop: top, backgroundColor: C.white, borderBottomWidth: 1, borderBottomColor: C.line }}>
@@ -53,7 +60,7 @@ function Talk({ thread: t }: { thread: Thread }) {
               {t.person}
             </T>
             <T size={13} muted numberOfLines={1}>
-              {t.job ? t.job.record : t.bench!.spot}
+              {t.job ? t.job.record : (t.ask ?? t.bench!).spot}
             </T>
           </View>
           {([false, true] as const).map((video) => (
@@ -62,8 +69,8 @@ function Talk({ thread: t }: { thread: Thread }) {
             </Press>
           ))}
         </View>
-        <Press sink={0.99} onPress={() => router.navigate({ pathname: "/", params: { thing: t.id } })} accessibilityLabel={`${t.about}. ${stateOf(t)}. See the job`} style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 54, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: C.line }}>
-          <Thing trade={t.trade} fixed={t.fixed} size={40} />
+        <Press sink={0.99} onPress={() => router.navigate(t.ask ? { pathname: "/map", params: { who: t.id } } : { pathname: "/", params: { thing: t.id } })} accessibilityLabel={`${t.about}. ${stateOf(t)}. See the job`} style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 54, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: C.line }}>
+          <Thing trade={t.trade} what={t.about} fixed={t.fixed} size={40} />
           <View style={{ flex: 1 }}>
             <T medium numberOfLines={1}>
               {t.about}
@@ -76,13 +83,31 @@ function Talk({ thread: t }: { thread: Thread }) {
         </Press>
       </View>
 
-      <ScrollView ref={log} onContentSizeChange={() => log.current?.scrollToEnd({ animated: false })} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 4 }}>
+      <ScrollView ref={log} onContentSizeChange={() => log.current?.scrollToEnd({ animated: false })} keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 4 }}>
         {t.messages.map((m, i) => (
-          <Said key={i} m={m} thread={t} last={t.messages[i + 1]?.from !== m.from || t.messages[i + 1]?.at !== m.at} fresh={m.at === "Now"} />
+          <Said key={i} m={m} thread={t} last={t.messages[i + 1]?.from !== m.from || t.messages[i + 1]?.at !== m.at} fresh={m.at === "Now"} onAsk={(text) => (setDraft(text), box.current?.focus())} />
         ))}
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(bottom, 10) }}>
+        {t.ask && !t.ask.messages.some((m) => m.price) && (
+          <Press sink={0.985} onPress={() => router.push(`/quote/${t.id}`)} accessibilityLabel={`Make ${name} a price`} style={{ marginHorizontal: 12, marginBottom: 10, minHeight: 62, flexDirection: "row", alignItems: "center", gap: 11, paddingLeft: 14, paddingRight: 9, borderRadius: 18, backgroundColor: C.brand }}>
+            <ReceiptText color={C.white} size={22} strokeWidth={1.8} />
+            <View style={{ flex: 1 }}>
+              <T medium color={C.white}>
+                Make {name} a price
+              </T>
+              {!!t.ask.estimate && (
+                <T size={13} color="rgba(255,255,255,0.85)">
+                  They hoped for {naira(t.ask.estimate)}
+                </T>
+              )}
+            </View>
+            <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: C.white }}>
+              <ArrowRight color={C.brand} size={19} />
+            </View>
+          </Press>
+        )}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingBottom: 10 }}>
           {quick.map((q) => (
             <Press key={q} onPress={() => setDraft(q)} style={{ height: 38, justifyContent: "center", paddingHorizontal: 14, borderRadius: 99, backgroundColor: C.white, borderWidth: 1, borderColor: "#c4d0fb" }}>
@@ -93,25 +118,40 @@ function Talk({ thread: t }: { thread: Thread }) {
           ))}
         </ScrollView>
         <View style={s.composer}>
-          <Press onPress={() => void picture()} accessibilityLabel="Send a photo" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-            <ImagePlus color={C.brand} size={21} />
-          </Press>
-          <TextInput value={draft} onChangeText={setDraft} multiline placeholder={`Message ${name}`} placeholderTextColor={C.muted} accessibilityLabel={`Message ${name}`} style={{ flex: 1, maxHeight: 110, paddingVertical: 11, fontFamily: FONT.normal, fontSize: 16, color: C.ink }} />
-          <Press onPress={say} disabled={!text} accessibilityLabel="Send" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: text ? C.brand : C.btn, alignItems: "center", justifyContent: "center" }}>
-            <ArrowUp color={C.white} size={20} />
-          </Press>
+          {talking ? (
+            <Recorder onStop={() => setTalking(false)} onSend={(note) => send(t, { from: "you", at: "Now", ...note })} />
+          ) : (
+            <>
+              <Press onPress={() => void picture()} accessibilityLabel="Send a photo" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                <ImagePlus color={C.brand} size={21} />
+              </Press>
+              <TextInput ref={box} value={draft} onChangeText={setDraft} multiline numberOfLines={Platform.OS === "web" ? 1 : undefined} placeholder={`Message ${name}`} placeholderTextColor={C.muted} accessibilityLabel={`Message ${name}`} style={{ flex: 1, maxHeight: 110, paddingVertical: 11, fontFamily: FONT.normal, fontSize: 16, color: C.ink }} />
+              {text ? (
+                <Press onPress={say} accessibilityLabel="Send" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}>
+                  <ArrowUp color={C.white} size={20} />
+                </Press>
+              ) : (
+                <MicKey
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setTalking(true);
+                  }}
+                />
+              )}
+            </>
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-function Said({ m, thread: t, last, fresh }: { m: Message; thread: Thread; last: boolean; fresh: boolean }) {
+function Said({ m, thread: t, last, fresh, onAsk }: { /** Puts words in the message box. */ onAsk: (text: string) => void; m: Message; thread: Thread; last: boolean; fresh: boolean }) {
   const own = m.from === "you";
   const name = t.person.split(" ")[0];
   let body: React.ReactNode;
-  if (m.kind === "quote") body = t.job && <Quote job={t.job} />;
-  else if (m.kind) body = <Shot label={m.kind === "photo-before" ? "Before" : "After"} thing={<Thing trade={t.trade} fixed={m.kind === "photo-after"} size={170} />} />;
+  if (m.kind === "quote") body = t.job ? <TheirPrice job={t.job} onAsk={onAsk} /> : m.price && <YourPrice price={m.price} thread={t} last={m === t.messages.findLast((x) => x.price)} />;
+  else if (m.kind) body = <Shot label={m.kind === "photo-before" ? "Before" : "After"} thing={<Thing trade={t.trade} what={t.about} fixed={m.kind === "photo-after"} size={170} />} />;
   else if (m.photo) body = <Image source={{ uri: m.photo }} accessibilityLabel={own ? "Your photo" : `Photo from ${name}`} style={{ width: 210, height: 210, borderRadius: 18 }} contentFit="cover" />;
   else if (m.call)
     body = (
@@ -128,7 +168,8 @@ function Said({ m, thread: t, last, fresh }: { m: Message; thread: Thread; last:
   else
     body = (
       <View style={[s.bubble, own ? s.own : { backgroundColor: C.white }, last && (own ? { borderBottomRightRadius: 5 } : { borderBottomLeftRadius: 5 })]}>
-        {m.voice && (
+        {m.voice && m.sound && <Voice sound={m.sound} voice={m.voice} levels={m.levels} own={own} />}
+        {m.voice && !m.sound && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingBottom: m.text ? 6 : 0 }}>
             <Mic color={own ? C.white : C.brand} size={16} />
             <View style={{ flexDirection: "row", alignItems: "center", gap: 2, height: 20 }}>
@@ -151,7 +192,7 @@ function Said({ m, thread: t, last, fresh }: { m: Message; thread: Thread; last:
           <T size={12}>{m.day}</T>
         </View>
       )}
-      <Animated.View entering={fresh ? FadeInDown.duration(260) : undefined} style={{ maxWidth: "84%", alignSelf: own ? "flex-end" : "flex-start" }}>
+      <Animated.View entering={fresh ? FadeInDown.duration(260) : undefined} style={{ maxWidth: m.kind === "quote" ? 340 : "84%", width: m.kind === "quote" ? "94%" : undefined, alignSelf: own ? "flex-end" : "flex-start" }}>
         {body}
         {last && (
           <T size={12} muted style={{ alignSelf: own ? "flex-end" : "flex-start", marginTop: 3, marginBottom: 6, marginHorizontal: 4 }}>
@@ -173,58 +214,80 @@ const Shot = ({ label, thing }: { label: string; thing: React.ReactNode }) => (
   </View>
 );
 
-/** The price, as a receipt in the chat. */
-function Quote({ job }: { job: Job }) {
-  const total = naira(totalOf(job));
-  const name = firstName(job);
+/** Their price, in the chat, until it's paid in. */
+function TheirPrice({ job, onAsk }: { job: Job; onAsk: (text: string) => void }) {
+  const sum = totalOf(job);
+  const name = firstName(job)!;
   return (
-    <View style={{ width: 262 }}>
-      <View style={s.receipt}>
-        <T style={{ textAlign: "center", paddingBottom: 8 }}>{job.what}</T>
-        {[
-          ["Parts", naira(job.parts)],
-          ["Work", naira(job.labour)],
-        ].map(([k, v]) => (
-          <View key={k} style={s.line}>
-            <T>{k}</T>
-            <T>{v}</T>
-          </View>
-        ))}
-        <View style={s.line}>
-          <T medium style={{ fontSize: 17 }}>
-            Total
-          </T>
-          <T medium style={{ fontSize: 17 }}>
-            {total}
-          </T>
-        </View>
-        {job.stage === "quoted" && (
+    <Quote title={`${name}’s price`} trade={job.trade} what={job.what} price={sum} parts={job.parts} photo={job.messages.find((m) => m.from === "you" && m.photo)?.photo} when={/^when/i.test(job.due) ? "No rush" : `Ready ${job.due}`} record={job.record}>
+      {job.stage === "quoted" ? (
+        <>
           <Button
-            style={{ marginTop: 10 }}
             onPress={() => {
               thud();
               updateJob(job.id, () => ({ stage: "working" }));
+              printReceipt(job, "in");
             }}
-          >{`Accept and pay ${total}`}</Button>
-        )}
-      </View>
-      {job.stage !== "quoted" && (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8 }}>
-          <Cash held={isHeld(job) ? totalOf(job) : 0} size={42} />
-          <T size={14} style={{ flex: 1 }}>
-            {isHeld(job) ? "You accepted. It’s in the box." : `You released it to ${name}.`}
+          >{`Accept and pay ${naira(sum)}`}</Button>
+          <Button kind="second" onPress={() => onAsk(`Can you do it for ${naira(Math.round((sum * 0.85) / 100) * 100)}?`)}>
+            Ask for less
+          </Button>
+        </>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: -6, paddingRight: 12, minHeight: 58, borderRadius: 14, backgroundColor: C.tint }}>
+          <View style={{ width: 58, height: 58, alignItems: "center", justifyContent: "center" }}>
+            <Vault held={0} size={66} open={!isHeld(job)} />
+          </View>
+          <T size={14} medium style={{ flex: 1 }}>
+            {isHeld(job) ? "You accepted. It’s in the vault." : `You released it to ${name}.`}
           </T>
         </View>
       )}
+    </Quote>
+  );
+}
+
+/** The price you sent, and what has come of it. */
+function YourPrice({ price, thread: t, last }: { price: Price; thread: Thread; last: boolean }) {
+  const waiting = !!t.ask;
+  return (
+    <View style={!last && { opacity: 0.55 }}>
+      <Quote title={last ? "Your price" : "Your first price"} trade={t.trade} what={t.about} price={sumOfLines(price.lines)} written={price} photo={t.messages.find((m) => m.from === "them" && m.photo)?.photo}>
+        {!last ? (
+          <T size={14} muted>
+            You changed this one.
+          </T>
+        ) : waiting ? (
+          <>
+            <View accessibilityLiveRegion="polite" style={s.state}>
+              <ActivityIndicator color={C.brand} />
+              <T size={14} medium style={{ flex: 1 }}>
+                Waiting for {t.person}
+              </T>
+            </View>
+            <Button kind="second" onPress={() => router.push(`/quote/${t.id}`)}>
+              Change the price
+            </Button>
+          </>
+        ) : (
+          <View accessibilityLiveRegion="polite" style={[s.state, { paddingLeft: 0, gap: 4 }]}>
+            <View style={{ width: 58, height: 58, alignItems: "center", justifyContent: "center" }}>
+              <Vault held={0} size={66} />
+            </View>
+            <T size={14} medium style={{ flex: 1 }}>
+              {t.person} said yes and paid in. It’s held for you.
+            </T>
+          </View>
+        )}
+      </Quote>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  state: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 14, marginHorizontal: -6, borderRadius: 14, backgroundColor: C.tint },
   key: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#eceff6", alignItems: "center", justifyContent: "center" },
   bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 19 },
   own: { backgroundColor: C.brand },
-  receipt: { padding: 16, borderRadius: 4, backgroundColor: C.paper, boxShadow: SMALL_SHADOW },
-  line: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderStyle: "dashed", borderColor: "#d8d0bd" },
   composer: { flexDirection: "row", alignItems: "flex-end", marginHorizontal: 12, padding: 5, borderRadius: 27, backgroundColor: C.white, boxShadow: SMALL_SHADOW },
 });

@@ -112,12 +112,14 @@ if (only === "all" || only === "things" || only.startsWith("thing-")) {
   for (const id of await page.evaluate(() => window.moves)) {
     if (only.startsWith("thing-") && !only.split(",").includes(`thing-${id}`)) continue;
     await page.evaluate((id) => window.only(id), id);
-    const n = process.env.TASTE ? 3 : id === "electrician-fixed" ? 12 : 48;
+    // The vault's door goes one way, so its last frame is the end and not the start again.
+    const once = id === "vault-door", n = process.env.TASTE ? 3 : once ? 20 : id === "electrician-fixed" ? 12 : 48;
     mkdirSync(join(out, `move-${id}`), { recursive: true });
     for (let i = 0; i < n; i++) {
-      const url = await page.evaluate((s, p) => window.shoot(s, p), { x: 0, y: 0, w: 900, h: 900, k: 0.5 * +size, move: id, t: i / n, shutter: 0.6 / n }, Math.min(+passes, 24));
+      const url = await page.evaluate((s, p) => window.shoot(s, p), { x: 0, y: 0, w: 900, h: 900, k: (once ? 0.6 : 0.5) * +size, move: id, t: i / (once ? n - 1 : n), shutter: 0.6 / n }, Math.min(+passes, 24));
       writeFileSync(join(out, `move-${id}`, `${String(i).padStart(3, "0")}.png`), Buffer.from(url.split(",")[1], "base64"));
     }
+    if (once) await save({ id: "thing-vault-open", x: 0, y: 0, w: 900, h: 900, k: 0.8 * +size, move: id, t: 1, shutter: 0 });
     console.log(`move-${id}`, n);
   }
 }

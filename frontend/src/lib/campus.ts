@@ -72,7 +72,7 @@ export const PROS: CampusPro[] = [
 ];
 
 /** Words that say nothing about the repair, so "my screen is cracked" searches for "screen cracked". */
-const FILLER = new Set("a an and at but can cant doesnt does for from has have help i im in is isnt it its me my need needs new not of off on please someone something that the there this to up very was who will with won wont work working works broken broke fix fixed fixing repair stopped keeps".split(" "));
+const FILLER = new Set("a an and at but can cant doesnt does for from has have help i im in is isnt it its me my need needs new not of off on please someone something that the there this to up very want was who will with won wont work working works broken broke fix fixed fixing repair stopped keeps".split(" "));
 const wordsOf = (text: string) => text.toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9]+/).filter(Boolean);
 /** "leak" finds "leaking", and "screens" finds "screen". */
 const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 2 && (a.startsWith(b) || b.startsWith(a)));
@@ -95,28 +95,71 @@ export function findPros(f: { campus: CampusSlug; trade: TradeSlug | null; q: st
 
 /** Things people mention for each trade, most telling first where two trades share a word. */
 const HINTS: Record<TradeSlug, string> = {
-  "laptop-repair": "laptop macbook hp dell lenovo acer keyboard windows ssd thinkpad hinge",
-  "phone-repair": "phone iphone samsung redmi tecno infinix itel android screen battery charging port",
-  "ac-technician": "ac aircon conditioner cooling",
-  generator: "generator gen kva carburettor petrol",
-  plumber: "tap leak leaking sink toilet pipe drain blocked shower basin",
-  electrician: "fan light bulb socket wiring switch breaker tripping sparks",
-  laundry: "laundry wash washing iron ironing bedsheets duvet",
-  tailor: "zip hem sew sewing torn trousers shirt dress gown jeans",
-  cleaner: "clean cleaning cleaner dirty tiles",
-  carpenter: "door wardrobe bed chair desk drawer shelf wood",
+  "laptop-repair": "laptop macbook hp dell lenovo acer keyboard windows ssd thinkpad hinge trackpad hdd ram",
+  "phone-repair": "phone iphone samsung redmi tecno infinix itel android screen battery charging charge charger port sim cracked",
+  "ac-technician": "ac aircon conditioner cooling gas cold",
+  generator: "generator gen kva carburettor petrol fuel rope",
+  plumber: "tap leak leaking sink toilet pipe drain blocked shower basin water flush flushing tank pump",
+  electrician: "washer dryer fan light bulb socket wiring switch breaker tripping trip sparks nepa electricity electric shock current blow blowing blade",
+  laundry: "clothes stain stains dry",
+  tailor: "zip hem sew sewing torn trousers shirt dress gown jeans cloth button adjust tight loose amend",
+  cleaner: "clean cleaning cleaner dirty tiles sweep mop scrub dust room kitchen bathroom",
+  carpenter: "door wardrobe bed chair desk drawer shelf wood wooden hinge lock leg",
 };
+
+/** What someone typed without the "I want to fix my", so "I want to fix my iPhone 16" is "iPhone 16". */
+export const thingIn = (text: string) =>
+  text
+    .split(/\s+/)
+    .filter((w) => w && !FILLER.has(wordsOf(w).join("")))
+    .join(" ");
+
+/** The things themselves. Naming one says more than any word about what's wrong with it. */
+const NAMES: Record<TradeSlug, string> = {
+  "laptop-repair": "laptop macbook chromebook notebook computer desktop pc monitor printer",
+  "phone-repair": "phone iphone samsung redmi tecno infinix itel android galaxy pixel oppo vivo nokia ipad tablet airpods handset",
+  "ac-technician": "ac aircon airconditioner conditioner fridge freezer refrigerator chiller",
+  generator: "generator gen kva",
+  plumber: "tap sink toilet pipe drain shower basin wc cistern borehole faucet bathtub gutter soakaway",
+  electrician: "washer dryer fan light bulb socket wiring switch breaker chandelier inverter solar meter extension tv television kettle blender microwave radio fuse plug",
+  laundry: "laundry wash washing iron ironing bedsheets duvet blanket bedding",
+  tailor: "zip zipper hem trousers shirt dress gown jeans skirt blouse suit agbada kaftan native ankara uniform",
+  cleaner: "cleaner cleaning rug carpet tiles",
+  carpenter: "door wardrobe bed chair desk drawer shelf table cupboard cabinet stool furniture bunk",
+};
+/** A part of something else when something else is named: a laptop's fan, a phone's light. */
+const PARTS_TOO: TradeSlug[] = ["electrician", "carpenter", "plumber"];
+/** Whole machines, which have drains, screens and brand names of their own. */
+const MACHINES = ["washer", "dryer", "tv", "television", "fridge", "freezer", "refrigerator"];
+/** One letter wrong, missing or extra. */
+const nearly = (a: string, b: string) => {
+  if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+};
+/** From sure to not so sure. The first that fits any trade decides what a word means. */
+const FITS: ((hint: string, w: string) => boolean)[] = [
+  (h, w) => h === w,
+  (h, w) => h.length > 2 && /^(s|es|ed|ing|er)$/.test(w.slice(h.length)) && w.startsWith(h),
+  (h, w) => h.length > 4 && w.length > 3 && nearly(h, w),
+];
 
 /** The trade a description sounds like, or null if nothing in it points to one. */
 export function guessTrade(text: string): TradeSlug | null {
-  const words = wordsOf(text);
+  // "iphon16" is still an iPhone.
+  const words = wordsOf(text.replace(/wash(ing)?\s*machine/gi, "washer")).map((w) => w.replace(/(?<=[a-z]{2})\d+$/, "")).filter((w) => !FILLER.has(w));
+  const score = new Map<TradeSlug, number>();
+  const slugs = Object.keys(NAMES) as TradeSlug[];
+  for (const w of words)
+    for (const fits of FITS) {
+      const named = slugs.filter((t) => NAMES[t].split(" ").some((h) => fits(h, w)));
+      const hinted = slugs.filter((t) => !named.includes(t) && HINTS[t].split(" ").some((h) => fits(h, w)));
+      named.forEach((t) => score.set(t, (score.get(t) ?? 0) + (MACHINES.some((m) => fits(m, w)) ? 20 : PARTS_TOO.includes(t) ? 5 : 8)));
+      hinted.forEach((t) => score.set(t, (score.get(t) ?? 0) + 1));
+      if (named.length || hinted.length) break;
+    }
   let best: TradeSlug | null = null;
-  let most = 0;
-  for (const slug of Object.keys(HINTS) as TradeSlug[]) {
-    const hints = HINTS[slug].split(" ");
-    // Naming the thing itself counts double, so a laptop screen is a laptop job.
-    const score = words.reduce((n, w) => n + (hints.slice(0, 2).includes(w) ? 2 : hints.includes(w) ? 1 : 0), 0);
-    if (score > most) [best, most] = [slug, score];
-  }
+  for (const t of slugs) if ((score.get(t) ?? 0) > (best ? score.get(best)! : 0)) best = t;
   return best;
 }

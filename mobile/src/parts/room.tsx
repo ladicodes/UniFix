@@ -11,7 +11,9 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { TradeSlug } from "@/lib/campus";
 import { useDesk } from "@/lib/desk";
 import { useNews, useSide } from "@/lib/news";
-import { COUNTER, HOME, THINGS } from "@/lib/pictures";
+import { picOf } from "@/lib/kinds";
+import { pictureOf } from "@/lib/more";
+import { COUNTER, HOME } from "@/lib/pictures";
 import { useSession } from "@/lib/session";
 import { setOpen } from "@/lib/shop";
 import { useOpened } from "@/parts/intro";
@@ -22,6 +24,8 @@ export interface Standing {
   id: string;
   /** None for the empty space at the end, where a new job would go. */
   trade?: TradeSlug;
+  /** What it is, in words. */
+  what?: string;
   fixed?: boolean;
   /** Shows it broken and fixed, with a line to drag between them. */
   compare?: boolean;
@@ -116,7 +120,7 @@ export function Room({ things, at, onAt, head, open = true, children, below }: {
           {things.map((t, i) => (
             <Stand key={t.id} i={i} pos={pos} walk={walk} dark={dark} step={step} style={{ position: "absolute", left: (width - size) / 2, top: h * 0.825 - size * 0.92, width: size, height: size }}>
               <Press sink={i === at ? 1 : 0.97} disabled={i === at && !!t.trade} accessibilityLabel={t.label} accessibilityState={{ selected: i === at }} onPress={() => (t.trade ? arrive(i) : i === at ? router.push("/post") : arrive(i))} style={StyleSheet.absoluteFill}>
-                {t.compare && i === at ? <Compare trade={t.trade!} size={size} label={t.label} /> : t.trade ? <Thing trade={t.trade} fixed={t.fixed} size={size} live={i === at} /> : <Space size={size} />}
+                {t.compare && i === at ? <Compare name={picOf(t.what ?? "", t.trade!) ?? t.trade!} size={size} label={t.label} /> : t.trade ? <Thing trade={t.trade} what={t.what} fixed={t.fixed} size={size} live={i === at} /> : <Space size={size} />}
               </Press>
             </Stand>
           ))}
@@ -172,7 +176,7 @@ const Space = ({ size }: { size: number }) => (
 );
 
 /** Broken on the left of the line, fixed on the right. It sweeps across once, then it's yours to drag. */
-function Compare({ trade, size, label }: { trade: TradeSlug; size: number; label: string }) {
+function Compare({ name, size, label }: { name: string; size: number; label: string }) {
   const still = useReducedMotion();
   const opened = useOpened();
   const [said, setSaid] = useState(50);
@@ -215,11 +219,11 @@ function Compare({ trade, size, label }: { trade: TradeSlug; size: number; label
     >
       <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, right: 0, overflow: "hidden" }, right]}>
         <Animated.View style={[fill, back]}>
-          <Image source={THINGS[`${trade}-fixed`]} style={fill} contentFit="contain" />
+          <Image source={pictureOf(`${name}-fixed`)} style={fill} contentFit="contain" />
         </Animated.View>
       </Animated.View>
       <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, overflow: "hidden" }, left]}>
-        <Image source={THINGS[trade]} style={fill} contentFit="contain" />
+        <Image source={pictureOf(name)} style={fill} contentFit="contain" />
       </Animated.View>
       <Animated.View style={[s.word, { left: 0 }, before]}>
         <T size={12}>Before</T>
@@ -240,17 +244,30 @@ function Compare({ trade, size, label }: { trade: TradeSlug; size: number; label
   );
 }
 
-/** You, and how many things want you. */
-export function Who({ children }: { children?: string }) {
+/** How many things want you. */
+export const Status = ({ children }: { children: string }) => (
+  <View style={[s.pill, { flexShrink: 1, paddingLeft: 16 }]}>
+    <T medium numberOfLines={1} maxFontSizeMultiplier={1.2}>
+      {children}
+    </T>
+  </View>
+);
+
+/** You. It's in the same corner of every tab, and opens your profile. */
+export function Who({ plain }: { /** Inside something that's already white. */ plain?: boolean }) {
   const user = useSession();
+  const { photo } = useDesk().me;
   return (
-    <Press onPress={() => router.navigate("/you")} accessibilityLabel={`${children ? `${children}. ` : ""}Your details`} style={[s.pill, !children && { paddingRight: 4 }]}>
-      <Face name={user?.name ?? "U F"} size={36} color={C.brand} />
-      {children && (
-        <T medium maxFontSizeMultiplier={1.2}>
-          {children}
-        </T>
-      )}
+    <Press
+      onPress={() => {
+        tick();
+        router.navigate("/you");
+      }}
+      accessibilityLabel="Your profile"
+      hitSlop={4}
+      style={[{ width: plain ? 38 : 44, height: plain ? 38 : 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: C.white }, !plain && { boxShadow: SMALL_SHADOW }]}
+    >
+      <Face name={user?.name ?? "U F"} size={38} color={C.brand} photo={photo} />
     </Press>
   );
 }
@@ -267,13 +284,13 @@ export function Ring() {
   }, [n, opened, still, turn]);
   const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
   return (
-    <Press onPress={() => router.push("/alerts")} accessibilityLabel={n ? `${n} new ${n === 1 ? "alert" : "alerts"}` : "Alerts"} style={[s.pill, n ? { paddingLeft: 14, gap: 7 } : { paddingLeft: 12, paddingRight: 12 }, n > 0 && { backgroundColor: C.brand }]}>
+    <Press onPress={() => router.push("/alerts")} accessibilityLabel={n ? `${n} new ${n === 1 ? "alert" : "alerts"}` : "Alerts"} style={[s.pill, { paddingLeft: 12, paddingRight: n ? 13 : 12, gap: 6 }, n > 0 && { backgroundColor: C.brand }]}>
       <Animated.View style={[{ transformOrigin: "50% 0%" }, ring]}>
         <Bell color={n ? C.white : C.ink} size={20} strokeWidth={1.9} />
       </Animated.View>
       {n > 0 && (
         <T medium color={C.white} maxFontSizeMultiplier={1.2}>
-          {n} new
+          {n}
         </T>
       )}
     </Press>

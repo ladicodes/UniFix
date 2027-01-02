@@ -16,7 +16,11 @@ export interface Who {
 }
 export interface Call extends Who {
   video: boolean;
-  /** When they picked up. */
+  /** Your call has reached their phone, and it’s ringing there. Until then it’s still being put through. */
+  ringing?: boolean;
+  /** They called you. */
+  incoming?: boolean;
+  /** When it was picked up. */
   since: number | null;
   small: boolean;
   muted: boolean;
@@ -25,6 +29,7 @@ export interface Call extends Who {
 
 let call: Call | null = null;
 let ring = 0;
+let soon = 0;
 const listeners = new Set<() => void>();
 const set = (next: Call | null) => {
   call = next;
@@ -44,15 +49,33 @@ export const tell = (who: Pick<Who, "id" | "side">, m: Message) => (who.side ===
 export function startCall(who: Who, video: boolean) {
   if (call) return changeCall({ small: false });
   set({ ...who, video, since: null, small: false, muted: false, speaker: video });
-  ring = window.setTimeout(() => changeCall({ since: Date.now() }), 3400);
+  // Put through first, then it rings, then they pick up.
+  ring = window.setTimeout(() => {
+    changeCall({ ringing: true });
+    ring = window.setTimeout(() => changeCall({ since: Date.now() }), 6500);
+  }, 2600);
+}
+/** Someone calls you, in a moment. It stops by itself if you leave it. */
+export function expectCall(who: Who, wait: number) {
+  clearTimeout(soon);
+  soon = window.setTimeout(() => {
+    if (call) return;
+    set({ ...who, video: false, incoming: true, since: null, small: false, muted: false, speaker: false });
+    ring = window.setTimeout(endCall, 25_000);
+  }, wait);
+}
+export function answerCall() {
+  clearTimeout(ring);
+  changeCall({ since: Date.now() });
 }
 export const changeCall = (part: Partial<Call>) => call && set({ ...call, ...part });
 
 /** Hangs up, and leaves a line in the chat. */
 export function endCall() {
+  clearTimeout(soon);
   if (!call) return;
   clearTimeout(ring);
-  const { since, video } = call;
-  tell(call, { from: "you", at: "Now", call: { video, length: since ? clock(Math.round((Date.now() - since) / 1000)) : undefined } });
+  const { since, video, incoming } = call;
+  tell(call, { from: incoming ? "them" : "you", at: "Now", call: { video, length: since ? clock(Math.round((Date.now() - since) / 1000)) : undefined } });
   set(null);
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Keyboard, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,11 +7,13 @@ import { scheduleOnRN } from "react-native-worklets";
 import Svg, { Path } from "react-native-svg";
 import { firstName, totalOf, type Job } from "@/lib/jobs";
 import { naira } from "@/lib/words";
+import { useBack } from "@/lib/keys";
 import { Logo } from "@/parts/logo";
 import { C } from "@/theme";
-import { Button, Cash, T, Thing, thud, tick } from "@/ui";
+import { VaultShuts } from "@/parts/vault";
+import { Button, T, Thing, thud, tick } from "@/ui";
 
-type Slip = { job: Job; /** in: held in the box. out: released to them. */ kind: "in" | "out" };
+type Slip = { job: Job; /** in: held in the vault. out: released to them. */ kind: "in" | "out" };
 let slip: Slip | null = null;
 const listeners = new Set<() => void>();
 const set = (to: Slip | null) => {
@@ -59,6 +61,7 @@ function Printer({ job, kind }: Slip) {
 
   useEffect(() => {
     if (!high) return;
+    Keyboard.dismiss();
     thud();
     if (still) return;
     // It comes out a line at a time.
@@ -73,6 +76,10 @@ function Printer({ job, kind }: Slip) {
     "worklet";
     drop.value = withTiming(1000, { duration: still ? 0 : 420, easing: Easing.in(Easing.quad) }, (ok) => ok && scheduleOnRN(close));
   };
+  const done = useCallback(() => {
+    drop.value = withTiming(1000, { duration: still ? 0 : 420, easing: Easing.in(Easing.quad) }, (ok) => ok && scheduleOnRN(set, null));
+  }, [drop, still]);
+  useBack(true, done);
   const pull = Gesture.Pan()
     .activeOffsetY(8)
     .onUpdate((e) => {
@@ -101,9 +108,9 @@ function Printer({ job, kind }: Slip) {
               <View style={{ backgroundColor: C.paper, paddingHorizontal: 22, paddingTop: 26, paddingBottom: 20 }}>
                 <View style={{ alignItems: "center", gap: 12 }}>
                   <Logo height={22} />
-                  {kind === "in" ? <Cash held={totalOf(job)} size={148} /> : <Thing trade={job.trade} fixed size={148} live />}
+                  {kind === "in" ? <VaultShuts held={totalOf(job)} size={176} /> : <Thing trade={job.trade} what={job.what} fixed size={148} live />}
                   <T size={24} accessibilityRole="header" style={{ textAlign: "center" }}>
-                    {kind === "in" ? `${total} is in the box` : `You paid ${name}`}
+                    {kind === "in" ? `${total} is in the vault` : `You paid ${name}`}
                   </T>
                   <T muted style={{ textAlign: "center" }}>
                     {kind === "in" ? `${name} can see it, but can’t take it until you say it’s done.` : "Thanks for checking it first."}
@@ -126,7 +133,7 @@ function Printer({ job, kind }: Slip) {
         </View>
       </ScrollView>
       <Animated.View style={[{ position: "absolute", left: 22, right: 22, bottom: Math.max(bottom, 18) }, back]}>
-        <Button onPress={() => tear()}>Done</Button>
+        <Button onPress={done}>Done</Button>
       </Animated.View>
     </Animated.View>
   );

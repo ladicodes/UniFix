@@ -14,6 +14,8 @@ npm run typecheck
 - **Shared:** jobs, chats, alerts, calls, streets, prices and wording come from `../frontend/src/lib`. `@/lib/jobs` is looked for in `src/` here first, then there. See `metro.config.js`. Change a rule once and both follow.
 - **Not shared:** screens. The app's are in `src/app`, one file for each, with their parts in `src/parts`.
 - **Pictures:** `python3 scripts/pictures.py` turns the website's pictures into the app's. Run it after making new ones there.
+- **Sounds:** `python3 scripts/sounds.py` makes them in `assets/sounds`. Android keeps the first notification sound a channel is given, so a new one needs a new channel name in `src/lib/notify.ts`.
+- **Map:** MapLibre with OpenFreeMap tiles, in a web view (`src/parts/city*.ts*`). No key needed. Its pins come from `python3 scripts/pins.py`. Places and people are in `../frontend/src/lib/lagos.ts`.
 - **Colours:** `src/theme.ts` copies the website's.
 
 Anything added to `../frontend/src/lib` must work without a browser page: no `document`, and no `react-router`.

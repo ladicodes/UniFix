@@ -6,13 +6,13 @@ import type { ShopStage } from "./shop";
 
 export const naira = (n: number) => money(n, "NGN");
 export const JOB_STATE: Record<Stage, string> = { finished: "Check it’s fixed", quoted: "Accept the price", working: "Being fixed", reported: "With UniFix", released: "Finished" };
-export const SHOP_STATE: Record<ShopStage, string> = { agreed: "Paid in. Start it", working: "On your bench", checking: "Being checked" };
+export const SHOP_STATE: Record<ShopStage, string> = { agreed: "Paid in. Start it", working: "On your bench", checking: "Being checked", paid: "Paid to you" };
 
 const WORDS = ["Nothing", "One thing", "Two things", "Three things", "Four things", "Five things"];
 export const things = (n: number) => WORDS[n] ?? `${n} things`;
 
 /** What the button on an alert says, by what happened. */
-export const DO: Record<string, string> = { finished: "Check it", quoted: "See the price", new: "Send a price", agreed: "Start the job", working: "See the job", checking: "See the job", reported: "See the job", released: "See the job" };
+export const DO: Record<string, string> = { offers: "See offers", finished: "Check it", quoted: "See the price", new: "Send a price", agreed: "Start the job", working: "See the job", checking: "See the job", reported: "See the job", released: "See the job" };
 
 /** What's worth trying before money moves, for each kind of work. */
 const TESTS: Record<TradeSlug, string[]> = {

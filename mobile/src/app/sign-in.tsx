@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react-native";
+import { ArrowRight, Eye, EyeOff } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,9 +7,11 @@ import { CAMPUSES } from "@/lib/campus";
 import { setSide, useDesk } from "@/lib/desk";
 import { setSession } from "@/lib/session";
 import { Card } from "@/parts/card";
+import { Logo } from "@/parts/logo";
 import { Ledge, onLedge } from "@/parts/room";
+import { toast } from "@/parts/toast";
 import { C, FONT } from "@/theme";
-import { Button, Pills, Press, T, TextLink, Thing, thud } from "@/ui";
+import { Button, Pills, Press, T, Thing, thud, tick } from "@/ui";
 
 const LEAST = 10;
 /** Set once someone has had an account on this phone, so they're asked to sign in and not to sign up. */
@@ -38,7 +40,9 @@ export default function SignIn() {
   };
   const go = async () => {
     setTried(true);
-    if (wrong.name || wrong.email || wrong.password || busy) return;
+    const first = wrong.name || wrong.email || wrong.password;
+    if (first) return toast(first, true);
+    if (busy) return;
     setBusy(true);
     try {
       const user = up ? await api.signUp({ name: v.name.trim(), email: v.email.trim(), password: v.password, role, city: CAMPUSES.find((c) => c.slug === me.campus)!.name, country: "NG" }) : await api.signIn(v.email.trim(), v.password);
@@ -47,6 +51,7 @@ export default function SignIn() {
       thud();
       // This opens the app: see the guards in _layout.
       setSession(user);
+      toast(up ? `Welcome, ${user.name.split(" ")[0]}.` : `Welcome back, ${user.name.split(" ")[0]}.`);
     } catch (err) {
       setFailed(err instanceof Error ? err.message : "That didn’t work. Try again.");
     } finally {
@@ -55,10 +60,14 @@ export default function SignIn() {
   };
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: C.white }}>
-      <T size={21} accessibilityRole="header" style={{ paddingTop: top + 14, paddingBottom: 14, paddingHorizontal: 20 }}>
-        {up ? "Create an account" : "Sign in"}
-      </T>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 30 }}>
+      {/* The strap of the card below hangs from this bar. */}
+      <View style={{ zIndex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingTop: top + 12, paddingBottom: 12, paddingHorizontal: 20, backgroundColor: C.deep, boxShadow: "0px 6px 14px -6px rgba(11,18,48,0.45)" }}>
+        <Logo height={24} color={C.white} piece="#b3c3ff" />
+        <T medium color={C.white} accessibilityRole="header" style={{ flexShrink: 1, textAlign: "right" }}>
+          {up ? "Create an account" : "Sign in"}
+        </T>
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 30 }}>
         {up ? (
           <View style={{ height: 268, alignItems: "center", overflow: "hidden", backgroundColor: C.brand }}>
             <Card small blank={!v.name.trim()} name={v.name.trim() || "Your name"} line={v.email.trim() || "you@mail.com"} rows={[["Campus", CAMPUSES.find((c) => c.slug === me.campus)!.shortName], ["Near", me.hall]]} side={role === "customer" ? "customer" : "repairer"} strap={30} />
@@ -96,21 +105,35 @@ export default function SignIn() {
             {busy ? "One moment" : up ? "Create my account" : "Sign in"}
           </Button>
         </View>
-        <TextLink
-          style={{ alignSelf: "center" }}
+        <Swap
+          ask={up ? "Already have an account?" : "New to UniFix?"}
+          act={up ? "Sign in" : "Create account"}
           onPress={() => {
             setUp(!up);
             setTried(false);
             setFailed("");
+            tick();
           }}
-        >
-          {up ? "I already have an account" : "I’m new here. Create an account"}
-        </TextLink>
-        <T size={13} muted style={{ textAlign: "center", paddingHorizontal: 20 }}>
-          Preview. Accounts stay on this phone, and passwords aren’t kept.
-        </T>
+        />
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** The way over to the other form. The whole strip is the button. */
+function Swap({ ask, act, onPress }: { ask: string; act: string; onPress: () => void }) {
+  return (
+    <Press onPress={onPress} accessibilityLabel={`${ask} ${act}`} style={{ marginHorizontal: 20, marginBottom: 18, minHeight: 54, paddingLeft: 16, paddingRight: 7, paddingVertical: 7, borderRadius: 15, backgroundColor: C.ground, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+      <T size={14} muted style={{ flexShrink: 1 }}>
+        {ask}
+      </T>
+      <View style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.white, flexDirection: "row", alignItems: "center", gap: 7 }}>
+        <T size={14} medium color={C.brand}>
+          {act}
+        </T>
+        <ArrowRight color={C.brand} size={16} />
+      </View>
+    </Press>
   );
 }
 

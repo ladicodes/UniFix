@@ -7,7 +7,7 @@ import { DO, things } from "@/lib/words";
 import { Top } from "@/parts/top";
 import { Ledge, onLedge, openNews } from "@/parts/room";
 import { C } from "@/theme";
-import { Panel, Press, T, TextLink, Thing } from "@/ui";
+import { Panel, Press, SmallButton, T, Thing } from "@/ui";
 
 /** What has happened. What needs you stands on a bench of its own; the rest is a log. */
 export default function Alerts() {
@@ -18,7 +18,7 @@ export default function Alerts() {
   const old = news.filter((n) => read.includes(n.id));
   return (
     <View style={{ flex: 1 }}>
-      <Top title={fresh.length ? `${things(fresh.length)} to look at` : "You’re all caught up"}>{fresh.length > 0 && <TextLink onPress={() => markRead(news.map((n) => n.id))}>Mark all read</TextLink>}</Top>
+      <Top title={fresh.length ? `${things(fresh.length)} to look at` : "You’re all caught up"}>{fresh.length > 0 && <SmallButton onPress={() => markRead(news.map((n) => n.id))}>Mark all read</SmallButton>}</Top>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: 40 }}>
         {fresh.map((n, i) => (
           <Animated.View key={n.id} entering={FadeInDown.delay(i * 60).duration(320)} layout={LinearTransition}>

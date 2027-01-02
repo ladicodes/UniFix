@@ -5,7 +5,9 @@ import { Platform, Pressable, StyleSheet, Text, View, type PressableProps, type 
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { initials } from "@/lib/format";
 import type { TradeSlug } from "@/lib/campus";
-import { MOVES, THINGS } from "@/lib/pictures";
+import { picOf } from "@/lib/kinds";
+import { pictureOf } from "@/lib/more";
+import { MOVES } from "@/lib/pictures";
 import { C, FONT } from "@/theme";
 
 export const tick = () => Platform.OS !== "web" && void Haptics.selectionAsync();
@@ -54,9 +56,11 @@ export function Button({ children, kind = "main", icon, style, disabled, ...rest
   );
 }
 
-export const TextLink = ({ children, color = C.brand, style, ...rest }: Omit<PressableProps, "style" | "children"> & { children: string; color?: string; style?: StyleProp<ViewStyle> }) => (
-  <Press accessibilityRole="link" hitSlop={6} {...rest} style={[{ minHeight: 44, justifyContent: "center" }, style]}>
-    <T color={color} style={{ textDecorationLine: "underline" }}>
+/** A small thing you can do, beside or under something bigger. Red for what takes something away. */
+export const SmallButton = ({ children, danger, icon, style, ...rest }: Omit<PressableProps, "style" | "children"> & { children: string; danger?: boolean; icon?: React.ReactNode; style?: StyleProp<ViewStyle> }) => (
+  <Press hitSlop={5} accessibilityLabel={children} {...rest} style={[{ minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 15, borderRadius: 99, backgroundColor: danger ? "#fdecea" : C.tint }, style]}>
+    {icon}
+    <T size={14} medium color={danger ? C.red : C.brand}>
       {children}
     </T>
   </Press>
@@ -64,27 +68,26 @@ export const TextLink = ({ children, color = C.brand, style, ...rest }: Omit<Pre
 
 export const Panel = ({ style, ...rest }: ViewProps) => <View {...rest} style={[s.panel, style]} />;
 
-/** The thing itself, broken or fixed. Some of them move. */
-export function Thing({ trade, fixed = false, size, live = false }: { trade: TradeSlug; fixed?: boolean; size: number; live?: boolean }) {
+/** The thing itself, broken or fixed. Some of them move. Say `what` it is, and it can be more exact than its trade. */
+export function Thing({ trade, what, fixed = false, size, live = false }: { trade: TradeSlug; what?: string; fixed?: boolean; size: number; live?: boolean }) {
   const still = useReducedMotion();
-  const name = `${trade}${fixed ? "-fixed" : ""}`;
+  const name = `${(what && picOf(what, trade)) || trade}${fixed ? "-fixed" : ""}`;
   const moves = live && !still && MOVES[name];
   const [on, setOn] = useState(false);
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: size, height: size }}>
-      <Image source={THINGS[name]} style={[StyleSheet.absoluteFill, { opacity: moves && on ? 0 : 1 }]} contentFit="contain" />
+      <Image source={pictureOf(name)} style={[StyleSheet.absoluteFill, { opacity: moves && on ? 0 : 1 }]} contentFit="contain" />
       {moves ? <Image source={moves} onDisplay={() => setOn(true)} style={[StyleSheet.absoluteFill, { opacity: on ? 1 : 0 }]} contentFit="contain" /> : null}
     </View>
   );
 }
-/** The locked box, with roughly as many notes in it as the sum. */
-export const Cash = ({ held, size }: { held: number; size: number }) => <Image source={THINGS[`cash-${held === 0 ? 0 : held < 15000 ? 1 : held < 30000 ? 2 : 3}`]} style={{ width: size, height: size }} contentFit="contain" />;
-
-export const Face = ({ name, size = 44, color = C.btn, ink = C.white }: { name: string; size?: number; color?: string; ink?: string }) => (
-  <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+export const Face = ({ name, size = 44, color = C.btn, ink = C.white, photo }: { name: string; size?: number; color?: string; ink?: string; photo?: string }) => (
+  <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
     <T size={size * 0.34} color={ink} maxFontSizeMultiplier={1}>
       {initials(name)}
     </T>
+    {/* Over the letters, so they're still there if the photo is gone. */}
+    {!!photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />}
   </View>
 );
 
@@ -98,7 +101,7 @@ export const Count = ({ n, style }: { n: number; style?: StyleProp<ViewStyle> })
   ) : null;
 
 /** A row of choices, one on at a time. */
-export const Pills = <K extends string>({ all, on, onPick, words }: { all: readonly K[]; on: K; onPick: (k: K) => void; words?: (k: K) => string }) => (
+export const Pills = <K extends string>({ all, on, onPick, words, light }: { all: readonly K[]; on: K; onPick: (k: K) => void; words?: (k: K) => string; /** For a page that’s already grey. */ light?: boolean }) => (
   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
     {all.map((k) => (
       <Press
@@ -108,7 +111,7 @@ export const Pills = <K extends string>({ all, on, onPick, words }: { all: reado
           tick();
           onPick(k);
         }}
-        style={[s.pill, k === on && { backgroundColor: C.btn }]}
+        style={[s.pill, light && { backgroundColor: C.white }, k === on && { backgroundColor: C.btn }]}
       >
         <T size={14} medium={k === on} color={k === on ? C.white : C.ink}>
           {words ? words(k) : k}

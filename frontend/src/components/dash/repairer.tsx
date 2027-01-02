@@ -11,7 +11,7 @@ import { Latest } from "./messages";
 import { Thing as Picture } from "./object";
 import { MAIN, naira, SECOND, SHOP_STATE as STATE, Steps, TEXT, things } from "./parts";
 
-const AT: Record<ShopStage, number> = { agreed: 1, working: 2, checking: 3 };
+const AT: Record<ShopStage, number> = { agreed: 1, working: 2, checking: 3, paid: 5 };
 
 export function Repairer() {
   const { open, jobs, asks, week } = useShop();

@@ -10,6 +10,12 @@ export interface Request {
   spot: string;
   when: string;
   photos: string[];
+  /** What you’d like to pay, in naira. */
+  estimate?: number;
+  /** Only this person was asked. */
+  to?: { id: string; name: string };
+  /** Nobody new can answer while it’s paused. */
+  paused?: boolean;
 }
 
 interface State {
@@ -45,6 +51,11 @@ export function takeDown(id: number) {
   state.posted.find((r) => r.id === id)?.photos.forEach((p) => URL.revokeObjectURL(p));
   change({ posted: state.posted.filter((r) => r.id !== id) });
 }
+
+export const requestNow = (id: number) => state.posted.find((r) => r.id === id);
+export const editRequest = (id: number, part: Partial<Pick<Request, "estimate" | "paused" | "to">>) => change({ posted: state.posted.map((r) => (r.id === id ? { ...r, ...part } : r)) });
+/** Someone has it now. Its photos are still wanted, in the chat. */
+export const closeRequest = (id: number) => change({ posted: state.posted.filter((r) => r.id !== id) });
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

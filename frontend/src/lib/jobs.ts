@@ -1,6 +1,7 @@
 // Demo jobs for the signed-in customer, kept in memory until the backend has escrow, completion and dispute routes.
 import { useSyncExternalStore } from "react";
 import type { TradeSlug } from "./campus";
+import type { Price } from "./kinds";
 
 export type Stage = "quoted" | "working" | "finished" | "released" | "reported";
 
@@ -10,12 +11,18 @@ export interface Message {
   /** Set on the first message of a day. */
   day?: string;
   text?: string;
+  /** A voice note, by its length. */
   voice?: string;
+  /** Its file, as a local address, and how loud it was along the way, from 0 to 1. */
+  sound?: string;
+  levels?: number[];
   /** A picture you added, as a local address. */
   photo?: string;
   /** A call you made. No length means nobody picked up. */
   call?: { video: boolean; length?: string };
   /** `quote` is the price card; the photos are of the phone in the job. */
+  /** With `quote`, when a repairer wrote it line by line. */
+  price?: Price;
   kind?: "quote" | "photo-before" | "photo-after";
 }
 
@@ -31,6 +38,12 @@ export interface Job {
   stage: Stage;
   /** Only set while a problem is open: where the job goes back to if it is withdrawn. */
   before?: Stage;
+  /** You picked them from the people who answered. */
+  chosen?: boolean;
+  /** You said it was done, before they did. */
+  marked?: boolean;
+  /** Stars you gave them. */
+  stars?: number;
   due: string;
   /** How many of the 72 hours to check have gone. */
   gone?: number;
@@ -136,6 +149,11 @@ export function updateJob(id: string, change: (job: Job) => Partial<Job>) {
   listeners.forEach((fn) => fn());
 }
 
+export function addJob(job: Job) {
+  jobs = [job, ...jobs];
+  listeners.forEach((fn) => fn());
+}
+
 export const totalOf = (j: Job) => j.parts + j.labour;
 export const firstName = (j: Job) => j.person.split(" ")[0];
 export const isHeld = (j: Job) => j.stage === "working" || j.stage === "finished" || j.stage === "reported";
@@ -145,11 +163,11 @@ export function nextUp(j: Job) {
   const name = firstName(j);
   switch (j.stage) {
     case "quoted":
-      return `Waiting for you to accept ${name}’s price.`;
+      return j.chosen ? `You picked ${name}. Pay in, and they start.` : `Waiting for you to accept ${name}’s price.`;
     case "working":
       return `Waiting for ${name} to finish. Due ${j.due}.`;
     case "finished":
-      return `${name} says it’s done. Check it, then release the money.`;
+      return j.marked ? `You marked it done. Try it, then pay ${name}.` : `${name} says it’s done. Check it, then release the money.`;
     case "released":
       return `Finished. You released the money to ${name}.`;
     case "reported":

@@ -1,21 +1,19 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Camera, Maximize2, MessageCircle, Mic, MicOff, Minimize2, PhoneOff, SwitchCamera, Video, VideoOff, Volume2, VolumeX, type LucideIcon } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
-import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { Easing, SlideInDown, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { Camera, Ear, Maximize2, MessageCircle, Mic, MicOff, Minimize2, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2, type LucideIcon } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BackHandler, Keyboard, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { Easing, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
-import { changeCall, clock, endCall, tell, type Call } from "@/lib/call";
-import { PROS } from "@/lib/campus";
+import { answerCall, changeCall, clock, endCall, tell, type Call, useCall } from "@/lib/call";
 import { useDesk } from "@/lib/desk";
-import { CAMPUS, HOME } from "@/lib/pictures";
-import { HALLS, JOB_SPOTS, route, spotOf, type Spot } from "@/lib/places";
+import { HOME } from "@/lib/pictures";
+import { between, farWords, JOBS, PEOPLE, placeOf, PLACES, pointOf, type Point } from "@/lib/lagos";
+import { CityMap, Credit, type City } from "@/parts/city";
+import { RingingScreen } from "@/parts/ringing";
 import { C, SHADOW } from "@/theme";
 import { Face, Press, T, Thing, thud, tick } from "@/ui";
-
-const Line = Animated.createAnimatedComponent(Path);
 
 /** How long you've been talking. */
 function Time({ call, color }: { call: Call; color: string }) {
@@ -26,7 +24,7 @@ function Time({ call, color }: { call: Call; color: string }) {
   }, []);
   return (
     <T size={14} medium color={color}>
-      {call.since ? clock(Math.max(0, Math.round((now - call.since) / 1000))) : "Ringing"}
+      {call.since ? clock(Math.max(0, Math.round((now - call.since) / 1000))) : call.incoming ? "Calling you" : call.ringing ? "Ringing" : "Calling"}
     </T>
   );
 }
@@ -46,11 +44,22 @@ export function CallBar({ call }: { call: Call }) {
         </View>
         <Maximize2 color={C.white} size={18} />
       </Press>
+      {call.incoming && !call.since && (
+        <Press onPress={answerCall} accessibilityLabel="Answer" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}>
+          <Phone color={C.white} size={19} />
+        </Press>
+      )}
       <Press onPress={endCall} accessibilityLabel="End the call" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.red, alignItems: "center", justifyContent: "center" }}>
         <PhoneOff color={C.white} size={19} />
       </Press>
     </View>
   );
+}
+
+/** Whether a call fills the screen. Sheets step aside for it, because they'd cover the button that answers. */
+export function useOnCall() {
+  const call = useCall();
+  return !!call && !call.small;
 }
 
 export function CallScreen({ call }: { call: Call }) {
@@ -59,13 +68,15 @@ export function CallScreen({ call }: { call: Call }) {
   const [sent, setSent] = useState(false);
   const [front, setFront] = useState(true);
   const name = call.person.split(" ")[0]!;
-  const pro = call.side === "job" ? PROS.find((p) => p.name === call.person) : undefined;
-  const there = (pro && spotOf(pro)) ?? JOB_SPOTS[call.id];
-  const here = (HALLS.find((h) => h.name === me.hall) ?? HALLS[0]!).at;
-  const way = useMemo(() => (there ? route(here, there) : undefined), [here, there]);
+  const pro = call.side === "job" ? PEOPLE.find((p) => p.name === call.person) : undefined;
+  const there = (pro && pointOf(pro)) ?? JOBS[call.id];
+  const here = (placeOf(me.hall) ?? PLACES[0]!).at;
+  const way = useMemo(() => (there ? between(here, there) : undefined), [here, there]);
   const shrink = () => changeCall({ small: true });
   // Android's back button shrinks the call. It never hangs up.
   useEffect(() => {
+    // The keyboard would cover Answer and Decline.
+    Keyboard.dismiss();
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       changeCall({ small: true });
       return true;
@@ -79,18 +90,21 @@ export function CallScreen({ call }: { call: Call }) {
   }, [sent]);
   return (
     <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { zIndex: 10, backgroundColor: "#0a0e1c" }]}>
-      {call.video ? <Bench call={call} /> : <Way line={way?.line} from={here} to={there} name={name} />}
+      {/* Loading under the ringing, so it's there when they pick up. In a browser that would hold up the ringing. */}
+      <View style={StyleSheet.absoluteFill} aria-hidden={!call.since} importantForAccessibility={call.since ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!call.since}>
+        {call.video ? <Bench call={call} /> : (!!call.since || Platform.OS !== "web") && <Way from={here} to={there} call={call} name={name} />}
+      </View>
+      {!call.since && <RingingScreen call={call} />}
       <View pointerEvents="box-none" style={{ position: "absolute", top: top + 10, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
         <Press onPress={shrink} accessibilityLabel="Make the call small" style={s.round}>
           <Minimize2 color={C.ink} size={19} />
         </Press>
         {call.video && <Self front={front} onFlip={() => setFront(!front)} />}
       </View>
+      {!!call.since && (
       <Animated.View entering={SlideInDown.duration(420).easing(Easing.out(Easing.cubic))} style={[s.sheet, { paddingBottom: bottom + 14 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 13 }}>
-          <Ringing on={!call.since}>
-            <Face name={call.person} size={54} />
-          </Ringing>
+          <Face name={call.person} size={54} />
           <View style={{ flex: 1 }}>
             <T size={19} numberOfLines={1} accessibilityRole="header">
               {call.person}
@@ -104,8 +118,8 @@ export function CallScreen({ call }: { call: Call }) {
         {way && !call.video && (
           <View style={{ flexDirection: "row", marginTop: 15, paddingVertical: 11, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line }}>
             {[
-              [`${name} is`, `${way.minutes} min walk away`],
-              way.by[0] ? ["Along", way.by[0]] : ["Distance", `${way.metres} m`],
+              [`${name} is`, `About ${way.minutes} min away`],
+              ["Distance", farWords(way.km)],
             ].map(([k, v]) => (
               <View key={k} style={{ flex: 1 }}>
                 <T size={12} muted>
@@ -118,51 +132,50 @@ export function CallScreen({ call }: { call: Call }) {
             ))}
           </View>
         )}
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 17 }}>
-          <Key label="Mute" Icon={call.muted ? MicOff : Mic} on={call.muted} onPress={() => changeCall({ muted: !call.muted })} />
-          {call.video ? (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 17 }}>
+            <Key label="Mute" Icon={call.muted ? MicOff : Mic} on={call.muted} onPress={() => changeCall({ muted: !call.muted })} />
+            {call.video ? (
+              <Key
+                label={sent ? "Sent" : "Photo"}
+                Icon={Camera}
+                onPress={() => {
+                  tell(call, { from: "you", at: "Now", kind: call.fixed ? "photo-after" : "photo-before" });
+                  thud();
+                  setSent(true);
+                }}
+              />
+            ) : (
+              <Key label={call.speaker ? "Speaker" : "Earpiece"} hint="Speaker" Icon={call.speaker ? Volume2 : Ear} on={call.speaker} onPress={() => changeCall({ speaker: !call.speaker })} />
+            )}
+            <Key label="Video" Icon={call.video ? Video : VideoOff} on={call.video} onPress={() => changeCall({ video: !call.video, speaker: !call.video || call.speaker })} />
             <Key
-              label={sent ? "Sent" : "Photo"}
-              Icon={Camera}
-              off={!call.since}
+              label="Chat"
+              Icon={MessageCircle}
               onPress={() => {
-                tell(call, { from: "you", at: "Now", kind: call.fixed ? "photo-after" : "photo-before" });
-                thud();
-                setSent(true);
+                shrink();
+                router.navigate(`/chat/${call.id}`);
               }}
             />
-          ) : (
-            <Key label="Speaker" Icon={call.speaker ? Volume2 : VolumeX} on={call.speaker} onPress={() => changeCall({ speaker: !call.speaker })} />
-          )}
-          <Key label="Video" Icon={call.video ? Video : VideoOff} on={call.video} onPress={() => changeCall({ video: !call.video, speaker: !call.video || call.speaker })} />
-          <Key
-            label="Chat"
-            Icon={MessageCircle}
-            onPress={() => {
-              shrink();
-              router.navigate(`/chat/${call.id}`);
-            }}
-          />
-          <Key label="End" Icon={PhoneOff} end onPress={endCall} />
-        </View>
+            <Key label="End" Icon={PhoneOff} end onPress={endCall} />
+          </View>
         <T size={12} muted style={{ textAlign: "center", marginTop: 13 }}>
           Preview. Nobody is really called yet.
         </T>
       </Animated.View>
+      )}
     </View>
   );
 }
 
-const Key = ({ label, Icon, on, off, end, onPress }: { label: string; Icon: LucideIcon; on?: boolean; off?: boolean; end?: boolean; onPress: () => void }) => (
+const Key = ({ label, hint, Icon, on, end, onPress }: { label: string; /** What it’s called out loud, when the word under it changes. */ hint?: string; Icon: LucideIcon; on?: boolean; end?: boolean; onPress: () => void }) => (
   <Press
-    accessibilityLabel={label}
-    accessibilityState={{ selected: on, disabled: off }}
-    disabled={off}
+    accessibilityLabel={hint ?? label}
+    accessibilityState={{ selected: on }}
     onPress={() => {
       tick();
       onPress();
     }}
-    style={{ alignItems: "center", gap: 6, opacity: off ? 0.4 : 1 }}
+    style={{ alignItems: "center", gap: 6 }}
   >
     <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: end ? C.red : on ? C.btn : "#eceff6" }}>
       <Icon color={end || on ? C.white : C.ink} size={22} />
@@ -173,62 +186,25 @@ const Key = ({ label, Icon, on, off, end, onPress }: { label: string; Icon: Luci
   </Press>
 );
 
-function Ringing({ on, children }: { on: boolean; children: React.ReactNode }) {
-  const still = useReducedMotion();
-  const go = useSharedValue(0);
-  useEffect(() => {
-    go.value = 0;
-    if (on && !still) go.value = withRepeat(withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) }), -1);
-  }, [go, on, still]);
-  const ring = useAnimatedStyle(() => ({ opacity: on ? 0.5 * (1 - go.value) : 0, transform: [{ scale: 1 + go.value * 0.45 }] }));
+/** On a voice call: where the two of you are. */
+function Way({ from, to, call, name }: { from: Point; to?: Point; call: Call; name: string }) {
+  const { height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  const map = useRef<City>(null);
+  const pad = { top: top + 90, bottom: 70, left: 70, right: 70 };
   return (
-    <View>
-      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 40, borderWidth: 2, borderColor: C.btn }, ring]} />
-      {children}
-    </View>
-  );
-}
-
-/** On a voice call: the walk between the two of you. */
-function Way({ line, from, to = from, name }: { line?: Spot[]; from: Spot; to?: Spot; name: string }) {
-  const { width, height } = useWindowDimensions();
-  const still = useReducedMotion();
-  const tall = height * 0.68;
-  const [W, H] = [3200, 1900];
-  const px = ([a, b]: Spot) => [(a / 100) * W, (b / 100) * H] as const;
-  const [a, b] = [px(from), px(to)];
-  const far = Math.max(Math.abs(a[0] - b[0]) / (width * 0.62), Math.abs(a[1] - b[1]) / (tall * 0.46), 0.7);
-  const z = Math.min(1.3, Math.max(width / W, tall / H, 1 / far));
-  const left = Math.min(0, Math.max(width - W * z, width / 2 - ((a[0] + b[0]) / 2) * z));
-  const up = Math.min(0, Math.max(tall - H * z, tall * 0.5 - ((a[1] + b[1]) / 2) * z));
-  const d = line && `M${line.map((p) => px(p).map((v, i) => Math.round(v * z + (i ? up : left))).join(" ")).join("L")}`;
-  const go = useSharedValue(0);
-  useEffect(() => {
-    if (!still) go.value = withRepeat(withTiming(1, { duration: 2400, easing: Easing.linear }), -1);
-  }, [go, still]);
-  const run = useAnimatedProps(() => ({ strokeDashoffset: -go.value * 340 }));
-  const end = (p: readonly [number, number], word: string, square?: boolean) => (
-    <View key={word} style={{ position: "absolute", left: p[0] * z + left - 60, top: p[1] * z + up - 42, width: 120, alignItems: "center" }}>
-      <View style={{ paddingHorizontal: 11, paddingVertical: 4, borderRadius: 7, backgroundColor: C.white }}>
-        <T size={13} medium>
-          {word}
-        </T>
+    <View style={{ height: height * 0.68, overflow: "hidden" }}>
+      <CityMap
+        ref={map}
+        style={{ flex: 1 }}
+        you={from}
+        to={to}
+        pins={to ? [{ id: call.id, trade: call.trade, at: to, name, label: name, on: true }] : []}
+        onReady={() => (to ? map.current?.both(from, to, pad) : map.current?.go(from, 14, pad))}
+      />
+      <View style={{ position: "absolute", left: 12, bottom: 34, right: 60, alignItems: "flex-start" }}>
+        <Credit />
       </View>
-      <View style={{ width: 18, height: 18, marginTop: 6, borderRadius: square ? 3 : 9, borderWidth: 5, borderColor: C.white, backgroundColor: C.btn }} />
-    </View>
-  );
-  return (
-    <View aria-hidden style={{ height: tall, overflow: "hidden" }}>
-      <Image source={CAMPUS} style={{ position: "absolute", left, top: up, width: W * z, height: H * z }} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(8,12,28,0.6)" }]} />
-      {d && (
-        <Svg width={width} height={tall} style={StyleSheet.absoluteFill}>
-          <Path d={d} stroke={C.white} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <Line d={d} stroke={C.brand} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray="50 290" animatedProps={run} />
-        </Svg>
-      )}
-      {end(a, "You")}
-      {line && end(b, name, true)}
     </View>
   );
 }
@@ -244,11 +220,6 @@ function Bench({ call }: { call: Call }) {
       <View style={{ position: "absolute", top: h * 0.745 - size * 0.86, left: (width - size) / 2, opacity: call.since ? 1 : 0.25 }}>
         <Thing trade={call.trade} fixed={call.fixed} size={size} live />
       </View>
-      {!call.since && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(8,12,28,0.55)", alignItems: "center", paddingTop: height * 0.32 }]}>
-          <T color={C.white}>Waiting for {call.person.split(" ")[0]}’s camera</T>
-        </View>
-      )}
     </View>
   );
 }

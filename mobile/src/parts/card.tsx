@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { User } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -13,7 +14,7 @@ const H = 318;
 const LOOSE = { damping: 2.6, stiffness: 42, mass: 0.9 };
 
 /** Your card on its strap. Push it and it swings; change sides and it turns round. */
-export function Card({ name, line, rows, side, strap, small, blank }: { name: string; line: string; rows: [string, string][]; side: "customer" | "repairer"; strap: number; small?: boolean; /** Nobody's name is on it yet. */ blank?: boolean }) {
+export function Card({ name, line, rows, side, strap, small, blank, photo }: { name: string; line: string; rows: [string, string][]; side: "customer" | "repairer"; strap: number; small?: boolean; /** Nobody's name is on it yet. */ blank?: boolean; photo?: string }) {
   const still = useReducedMotion();
   const by = small ? 0.62 : 1;
   const [shown, setShown] = useState(side);
@@ -63,7 +64,7 @@ export function Card({ name, line, rows, side, strap, small, blank }: { name: st
                 </T>
               </View>
               <View style={{ flexDirection: "row", gap: 12, marginTop: 16, alignItems: "flex-end" }}>
-                <View style={{ width: 82, height: 98, borderRadius: 8, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 82, height: 98, borderRadius: 8, backgroundColor: C.brand, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                   {blank ? (
                     <User color={C.white} size={44} strokeWidth={1.4} />
                   ) : (
@@ -71,6 +72,7 @@ export function Card({ name, line, rows, side, strap, small, blank }: { name: st
                       {initials(name)}
                     </T>
                   )}
+                  {!!photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />}
                 </View>
                 <View style={{ flex: 1 }}>
                   <T size={19} color={ink} numberOfLines={3} accessibilityRole="header" maxFontSizeMultiplier={1}>

@@ -1,14 +1,10 @@
 // Written by scripts/pictures.py. Don't edit it by hand.
-/** Every thing that can break, broken and fixed, and the box with more or less money in it. */
+/** Every thing that can break, broken and fixed. */
 export const THINGS: Record<string, number> = {
   "ac-technician-fixed": require("../../assets/things/ac-technician-fixed.webp"),
   "ac-technician": require("../../assets/things/ac-technician.webp"),
   "carpenter-fixed": require("../../assets/things/carpenter-fixed.webp"),
   "carpenter": require("../../assets/things/carpenter.webp"),
-  "cash-0": require("../../assets/things/cash-0.webp"),
-  "cash-1": require("../../assets/things/cash-1.webp"),
-  "cash-2": require("../../assets/things/cash-2.webp"),
-  "cash-3": require("../../assets/things/cash-3.webp"),
   "cleaner-fixed": require("../../assets/things/cleaner-fixed.webp"),
   "cleaner": require("../../assets/things/cleaner.webp"),
   "electrician-fixed": require("../../assets/things/electrician-fixed.webp"),
@@ -37,4 +33,3 @@ export const MOVES: Record<string, number> = {
 };
 export const COUNTER: number = require("../../assets/counter.webp");
 export const HOME: number = require("../../assets/home.webp");
-export const CAMPUS: number = require("../../assets/campus.webp");

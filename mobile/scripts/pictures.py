@@ -27,10 +27,10 @@ def moving(job):
         frames.append(im.convert("RGBA").resize((400, 400)))
     frames[0].save(to, save_all=True, append_images=frames[1:], duration=1000 // 24, loop=0, quality=62, method=2)
 
-things = sorted(p for p in (SITE / "room").glob("thing-*.avif") if not p.stem.endswith("-small"))
+things = sorted(p for p in (SITE / "room").glob("thing-*.avif") if not p.stem.endswith("-small") and not p.stem.startswith("thing-cash"))
 moves = sorted((SITE / "room").glob("move-*.avif"))
 stills = [(p, OUT / "things" / f"{p.stem[6:]}.webp", (600, 600)) for p in things]
-stills += [(SITE / "room/counter.avif", OUT / "counter.webp", (2880, 720)), (SITE / "room/home.avif", OUT / "home.webp", (2880, 720)), (SITE / "city/campus.avif", OUT / "campus.webp", (3200, 1900))]
+stills += [(SITE / "room/counter.avif", OUT / "counter.webp", (2880, 720)), (SITE / "room/home.avif", OUT / "home.webp", (2880, 720))]
 with ThreadPoolExecutor(6) as pool:
     list(pool.map(still, stills))
     list(pool.map(moving, [(p, OUT / "things" / f"{p.stem}.webp") for p in moves]))
@@ -39,6 +39,6 @@ def table(name, note, rows):
     return f"/** {note} */\nexport const {name}: Record<string, number> = {{\n" + "".join(f'  "{k}": require("../../assets/things/{f}.webp"),\n' for k, f in rows) + "};\n"
 (HERE / "src/lib/pictures.ts").write_text(
     "// Written by scripts/pictures.py. Don't edit it by hand.\n"
-    + table("THINGS", "Every thing that can break, broken and fixed, and the box with more or less money in it.", [(p.stem[6:],) * 2 for p in things])
+    + table("THINGS", "Every thing that can break, broken and fixed.", [(p.stem[6:],) * 2 for p in things])
     + table("MOVES", "The ones that move.", [(p.stem[5:], p.stem) for p in moves])
-    + 'export const COUNTER: number = require("../../assets/counter.webp");\nexport const HOME: number = require("../../assets/home.webp");\nexport const CAMPUS: number = require("../../assets/campus.webp");\n')
+    + 'export const COUNTER: number = require("../../assets/counter.webp");\nexport const HOME: number = require("../../assets/home.webp");\n')

@@ -3,7 +3,7 @@
     "name": "UniFix",
     "slug": "unifix",
     "scheme": "unifix",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -55,7 +55,7 @@
         "expo-camera",
         {
           "cameraPermission": "UniFix uses your camera on video calls and for photos of what's broken.",
-          "microphonePermission": "UniFix uses your microphone on calls.",
+          "microphonePermission": "UniFix uses your microphone on calls and for voice notes.",
           "recordAudioAndroid": true
         }
       ],
@@ -63,6 +63,22 @@
         "expo-image-picker",
         {
           "photosPermission": "UniFix adds the photos you pick to your job or chat."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "UniFix uses your microphone on calls and for voice notes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2f54eb",
+          "defaultChannel": "offers",
+          "sounds": [
+            "./assets/sounds/unifix_notify.wav"
+          ]
         }
       ]
     ],

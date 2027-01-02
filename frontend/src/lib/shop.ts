@@ -2,9 +2,10 @@
 import { useSyncExternalStore } from "react";
 import type { TradeSlug } from "./campus";
 import type { Message } from "./jobs";
+import { sumOfLines, type Price } from "./kinds";
 
-/** agreed: paid in, not started. checking: done, and the customer has 72 hours to look. */
-export type ShopStage = "agreed" | "working" | "checking";
+/** agreed: paid in, not started. checking: done, and the customer has 72 hours to look. paid: they said it’s good. */
+export type ShopStage = "agreed" | "working" | "checking" | "paid";
 export interface ShopJob {
   id: string;
   trade: TradeSlug;
@@ -21,13 +22,18 @@ export interface ShopJob {
 export interface Ask {
   id: string;
   trade: TradeSlug;
+  /** What it is, in a few words. */
+  thing: string;
   what: string;
   customer: string;
   spot: string;
   when: string;
   usual: [low: number, high: number];
+  /** What the customer would like to pay. */
+  estimate?: number;
   /** What you offered, once you have. */
   offer?: number;
+  messages: Message[];
 }
 interface Shop {
   open: boolean;
@@ -57,9 +63,16 @@ let shop: Shop = {
     ] },
   ],
   asks: [
-    { id: "a1", trade: "laptop-repair", what: "My Lenovo won’t charge. The light comes on, then goes off.", customer: "Tolu", spot: "Mariere Hall", when: "Today", usual: [7500, 22500] },
-    { id: "a2", trade: "phone-repair", what: "iPhone 11 dies at 30%. I think it needs a battery.", customer: "Bisi", spot: "Yaba", when: "This week", usual: [5000, 14000] },
-    { id: "a3", trade: "generator", what: "Small generator, the pull rope snapped.", customer: "Emeka", spot: "Onike", when: "No rush", usual: [7000, 14000] },
+    { id: "a1", trade: "laptop-repair", thing: "Lenovo laptop", what: "My Lenovo won’t charge. The light comes on, then goes off.", customer: "Tolu", spot: "Mariere Hall", when: "Today", usual: [7500, 22500], estimate: 10000, messages: [
+      { from: "them", at: "08:52", day: "Today", text: "My Lenovo won’t charge. The light comes on, then goes off." },
+      { from: "them", at: "08:53", text: "How much to fix it?" },
+    ] },
+    { id: "a4", trade: "electrician", thing: "Washing machine", what: "Washing machine won’t drain. The water just stays inside.", customer: "Funmi", spot: "Yaba", when: "Today", usual: [12000, 30000], estimate: 18000, messages: [
+      { from: "them", at: "09:04", day: "Today", text: "My washing machine won’t drain. The water just stays inside." },
+      { from: "them", at: "09:05", text: "It’s an LG, 8 kg. Can you give me a price?" },
+    ] },
+    { id: "a2", trade: "phone-repair", thing: "iPhone 11", what: "iPhone 11 dies at 30%. I think it needs a battery.", customer: "Bisi", spot: "Yaba", when: "This week", usual: [5000, 14000], estimate: 8000, messages: [] },
+    { id: "a3", trade: "generator", thing: "Small generator", what: "Small generator, the pull rope snapped.", customer: "Emeka", spot: "Onike", when: "No rush", usual: [7000, 14000], estimate: 7000, messages: [] },
   ],
   week: [
     { day: "Mon", paid: 9500 },
@@ -83,7 +96,44 @@ const subscribe = (l: () => void) => {
 };
 
 export const useShop = () => useSyncExternalStore(subscribe, () => shop, () => START);
-export const say = (id: string, message: Message) => change({ jobs: shop.jobs.map((j) => (j.id === id ? { ...j, messages: [...j.messages, message] } : j)) });
+const told = <K extends { id: string; messages: Message[] }>(all: K[], id: string, message: Message) => all.map((x) => (x.id === id ? { ...x, messages: [...x.messages, message] } : x));
+export const say = (id: string, message: Message) => change({ jobs: told(shop.jobs, id, message), asks: told(shop.asks, id, message) });
+/** Whether the work is done, paid for or not. */
+export const isFixed = (j: Pick<ShopJob, "stage">) => j.stage === "checking" || j.stage === "paid";
 export const setOpen = (open: boolean) => change({ open });
 export const setStage = (id: string, stage: ShopStage) => change({ jobs: shop.jobs.map((j) => (j.id === id ? { ...j, stage } : j)) });
 export const offer = (id: string, price: number | undefined) => change({ asks: shop.asks.map((a) => (a.id === id ? { ...a, offer: price } : a)) });
+
+/** Send someone your price, line by line. Until there's a server, they say yes after a few seconds and pay in. */
+export function sendPrice(id: string, price: Price, paid?: (job: ShopJob) => void) {
+  say(id, { from: "you", at: "Now", kind: "quote", price });
+  offer(id, sumOfLines(price.lines));
+  setTimeout(() => {
+    const ask = shop.asks.find((a) => a.id === id);
+    // Changed since, or gone.
+    if (!ask || ask.offer === undefined || ask.messages.findLast((m) => m.price)?.price !== price) return;
+    const job: ShopJob = { id, trade: ask.trade, what: ask.thing, fault: ask.what, customer: ask.customer, spot: ask.spot, price: sumOfLines(price.lines), stage: "agreed", due: price.when.replace(/,.*/, ""), paysOn: "three days after you finish", messages: [...ask.messages, { from: "them", at: "Now", text: "That’s fine. I’ve paid in." }] };
+    change({ asks: shop.asks.filter((a) => a.id !== id), jobs: [...shop.jobs, job] });
+    paid?.(job);
+  }, 9000);
+}
+
+let finished: Record<string, object> = {};
+/** You've finished and handed it back. Until there's a server, the customer tries it for a few seconds, then lets the money go. */
+export function finishJob(id: string, text: string, paid?: (job: ShopJob) => void) {
+  say(id, { from: "you", at: "Now", text });
+  // 72 hours from the demo's Thursday at 09:20.
+  change({ jobs: shop.jobs.map((j) => (j.id === id ? { ...j, stage: "checking", paysOn: "Sunday at 09:20" } : j)) });
+  const done = { id };
+  finished = { ...finished, [id]: done };
+  setTimeout(() => {
+    const job = shop.jobs.find((j) => j.id === id);
+    // Taken back since, or finished again.
+    if (job?.stage !== "checking" || finished[id] !== done) return;
+    say(id, { from: "them", at: "Now", text: "I tried it and it’s good. I’ve let the money go. Thank you!" });
+    setStage(id, "paid");
+    // The demo stands still on a Thursday.
+    change({ week: shop.week.map((d) => (d.day === "Thu" ? { ...d, paid: d.paid + job.price } : d)) });
+    paid?.(job);
+  }, 10_000);
+}

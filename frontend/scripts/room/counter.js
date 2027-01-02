@@ -196,6 +196,100 @@ if (alone) {
     // Padlock
     const p = group(0, 49, 29, 0, g); box(3.4, 9, 2, 0, 5, 0, steel, 0.6, p); pipe([[-4, 0, 2], [-4, 6, 2], [0, 9.6, 2], [4, 6, 2], [4, 0, 2]], 1.2, chrome, p); box(15, 13, 6, 0, -12, 2, yellow, 2, p); put(new T.CylinderGeometry(1.6, 1.6, 0.6, 20).rotateX(1.571), black, 0, -4.6, 5.2, p); box(1.2, 4, 0.6, 0, -9, 5.1, black, 0.2, p);
   }
+  // ---- Things the app shows by name. Only the app uses these, so mobile/scripts/vault.py turns them into files.
+  const enamel = mat("#f3f5f9", { roughness: 0.28, envMapIntensity: 1.7 }), water = mat("#a9c6ff", { roughness: 0.05, transparent: true, opacity: 0.62, envMapIntensity: 5 });
+  const puddle = (g, x, z, w, d) => { const q = new T.Shape(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * TAU, r = 1 + 0.16 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 5); q[i ? "lineTo" : "moveTo"](Math.cos(a) * w * r, Math.sin(a) * d * r); } const p = put(new T.ExtrudeGeometry(q, { depth: 0.5, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.5, bevelSegments: 4 }).rotateX(-Math.PI / 2), water, x, 0.1, z, g); p.castShadow = false; };
+  thing("washer", (g0, ok) => {
+    const g = group(0, 0, -4, -0.3, g0);
+    box(66, 82, 56, 0, 3, 0, enamel, 3, g); for (const x of [-26, 26]) for (const z of [-20, 20]) rod(3, 4, x, 0, z, black, g);
+    box(64, 0.5, 0.6, 0, 69, 28, mat("#c9cfdb"), 0.1, g); box(20, 9, 1.4, -20, 72.5, 27.8, mat("#e4e8f0"), 1, g); box(12, 1.4, 1.2, -20, 74, 28.8, steel, 0.5, g);
+    const k = put(new T.CylinderGeometry(4.4, 4.8, 4, 48).rotateX(Math.PI / 2), chrome, 4, 77, 29.5, g); box(0.9, 3.4, 0.6, 4, 77.4, 31.4, black, 0.2, g); k.castShadow = true;
+    const panel = paint(300, 130, (x) => { x.fillStyle = "#101a3c"; x.fillRect(0, 0, 300, 130); x.fillStyle = ok ? "#8fb0ff" : "#ff9c86"; x.font = "600 84px monospace"; x.fillText(ok ? "0:45" : "E 21", 40, 94); });
+    put(new T.PlaneGeometry(16, 7), new T.MeshBasicMaterial({ map: panel }), 21, 77, 28.25, g).castShadow = false;
+    const d = group(0, 37, 28, 0, g);
+    put(new T.TorusGeometry(21, 3.6, 24, 90), chrome, 0, 0, 1.2, d); put(new T.TorusGeometry(17.4, 1.8, 20, 80), mat("#39435f", { roughness: 0.5 }), 0, 0, 1.4, d);
+    put(new T.CircleGeometry(18, 70), mat("#1b2748", { roughness: 0.5 }), 0, 0, 0.4, d).castShadow = false;
+    // What's in the drum, behind the glass
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.4, r = 5 + (i % 3) * 3; const c = put(crumple(new T.SphereGeometry(6 + (i % 2) * 1.6, 30, 22), 0.3, (x, y, z, n) => [x * (1 + n * 0.16), y * (1 + n * 0.16), z * 0.35]), mat(["#2f54eb", "#ffffff", "#d9785c", "#a9beff"][i % 4], { roughness: 0.9 }), Math.cos(a) * r, Math.sin(a) * r * 0.7 - 5, 1.2, d); c.castShadow = false; }
+    if (!ok) { const w = put(new T.CircleGeometry(17.2, 60, Math.PI + 0.1, Math.PI - 0.2), mat("#7fa6f7", { transparent: true, opacity: 0.55, roughness: 0.1 }), 0, 1, 3.4, d); w.castShadow = false; }
+    const glass = put(new T.SphereGeometry(18, 48, 24, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2), mat("#dcebff", { roughness: 0.03, transparent: true, opacity: 0.16, envMapIntensity: 5 }), 0, 0, 2.4, d); glass.scale.z = 0.3; glass.castShadow = false;
+    box(4, 11, 3, 21, -5.5, 4, steel, 1.2, d);
+    if (ok) return;
+    puddle(g, 12, 36, 24, 9); for (let i = 0; i < 10; i++) { const b = put(new T.SphereGeometry(0.9 + rnd() * 1.5, 20, 14), mat("#ffffff", { roughness: 0.1, transparent: true, opacity: 0.75 }), 2 + rnd() * 22, 1.4, 32 + rnd() * 9, g); b.castShadow = false; }
+    pipe([[6, 18, 31], [7, 10, 32.4], [8, 1, 33.4]], 0.8, water, g);
+  });
+  thing("fridge", (g0, ok) => {
+    const g = group(0, 0, -6, -0.34, g0), skin = mat("#cdd3de", { metalness: 0.45, roughness: 0.33, envMapIntensity: 2.4 });
+    const hollow = (y, h) => { box(54, h, 3, 0, y, -23, skin, 1, g); for (const x of [-25.5, 25.5]) box(3, h, 46, x, y, -1, skin, 1, g); box(54, 3, 46, 0, y, -1, skin, 1, g); box(54, 3, 46, 0, y + h - 3, -1, skin, 1, g); put(new T.PlaneGeometry(48, h - 6), mat("#f2f6ff", { emissive: "#dfe9ff", emissiveIntensity: ok ? 0.3 : 0.05 }), 0, y + h / 2, -21.3, g).castShadow = false; };
+    hollow(3, 60); box(54, 32, 46, 0, 63.5, -1, skin, 2, g); for (const x of [-21, 21]) rod(2.6, 3.4, x, 0, 16, black, g);
+    box(54, 31.6, 4, 0, 63.7, 24.4, skin, 2, g); box(2.4, 15, 3, 21, 69, 27.6, chrome, 1, g);
+    for (const y of [20, 38]) { box(48, 1, 36, 0, y, -2, mat("#dcebff", { transparent: true, opacity: 0.5, roughness: 0.05 }), 0.2, g); }
+    for (const [x, y, c, r, h] of [[-15, 21, "#d9785c", 4.6, 12], [-4, 21, "#2f54eb", 4, 14], [9, 21, "#e8b04a", 5, 9], [-12, 39, "#ffffff", 5, 13], [4, 39, "#a9beff", 5.4, 10], [-8, 6, "#8aa88f", 6, 9], [8, 6, "#d9785c", 6, 8]]) lathe([[0, 0], [r, 0], [r, h * 0.7], [r * 0.5, h], [0, h]], mat(c, { roughness: 0.4 }), x, y, 2, g);
+    const door = group(-26, 0, 22.5, ok ? 0 : -0.95, g); box(54, 59.6, 4, 26, 3.2, 2, skin, 2, door); box(2.4, 22, 3, 47, 32, 5.2, chrome, 1, door);
+    if (ok) { box(8, 8, 0.6, 14, 40, 4.2, mat("#ffd968"), 0.3, door); box(6, 6, 0.6, 26, 47, 4.2, blue, 0.3, door); }
+    else { puddle(g, 8, 38, 22, 8); for (const x of [-8, 2, 10]) pipe([[x, 6, 22], [x + 0.4, 3, 23.4], [x + 1, 0.8, 26]], 0.7, water, g); }
+  });
+  thing("tv", (g0, ok, key) => {
+    const g = group(0, 2, 2, -0.16, g0);
+    box(112, 66, 3.4, 0, 9, 0, black, 1.6, g); for (const x of [-34, 34]) { const l = box(3, 12, 3, x, -2, 1, black, 1, g); l.rotation.z = x > 0 ? 0.3 : -0.3; box(4, 1.6, 26, x * 1.05, -2, 2, black, 0.7, g); }
+    const picture = paint(1200, 690, (x, w, h) => {
+      const s = x.createLinearGradient(0, 0, 0, h); s.addColorStop(0, "#3b66f5"); s.addColorStop(1, "#bcd0ff"); x.fillStyle = s; x.fillRect(0, 0, w, h);
+      x.fillStyle = "#ffe08a"; x.beginPath(); x.arc(880, 210, 84, 0, 7); x.fill();
+      for (const [c, y, a] of [["#7f9cf7", 0.58, 60], ["#2f54eb", 0.72, 44], ["#16235c", 0.86, 30]]) { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= w; i += 10) x.lineTo(i, h * y + Math.sin(i / 130 + y * 20) * a); x.lineTo(w, h); x.fill(); }
+      if (ok) return;
+      x.fillStyle = "rgb(8 12 30 / .5)"; x.fillRect(0, 0, w, h); x.fillStyle = "#05070f"; x.beginPath(); x.moveTo(0, 0); x.lineTo(430, 0); x.lineTo(300, 250); x.lineTo(360, 420); x.lineTo(0, 560); x.fill();
+      for (let i = 0; i < 24; i++) { x.fillStyle = ["#49ffd0", "#ff4fa3", "#ffffff", "#5f86ff"][i % 4]; x.globalAlpha = 0.35 + rnd() * 0.6; x.fillRect(430 + rnd() * 740, 0, 1 + rnd() * 7, h); } x.globalAlpha = 1;
+      for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + rnd() * 0.2; x.strokeStyle = "rgb(255 255 255 / .8)"; x.lineWidth = 1 + rnd() * 3; x.beginPath(); x.moveTo(330, 270); for (let r = 50; r < 180 + rnd() * 520; r += 70) x.lineTo(330 + Math.cos(a + (rnd() - 0.5) * 0.1) * r, 270 + Math.sin(a + (rnd() - 0.5) * 0.1) * r); x.stroke(); }
+    });
+    put(new T.PlaneGeometry(108, 61.5), new T.MeshBasicMaterial({ map: picture }), 0, 42.4, 1.78, g).castShadow = false;
+  });
+  // ---- The app's vault, in two layers: the safe with its money, and the door on its own, which the app lays over it and swings
+  {
+    const R = 35, CY = 50, CX = 17, YAW = -0.17, BY = 0.86;
+    const shell = mat("#2747cf", { metalness: 0.3, roughness: 0.34, envMapIntensity: 2 }), dark = mat("#18244f", { metalness: 0.3, roughness: 0.55 });
+    const bright = mat("#c3c8d2", { metalness: 0.85, roughness: 0.27, envMapIntensity: 4 }), brushed = mat("#a4abb9", { metalness: 0.75, roughness: 0.42, envMapIntensity: 3.4 });
+    // Turned on a lathe, so the light runs round it in spokes
+    const turned = paint(1024, 1024, (x) => { const c = x.createConicGradient(0.5, 512, 512); [[0, "#8d95a6"], [0.09, "#f4f6fa"], [0.2, "#9aa2b2"], [0.33, "#dfe3ea"], [0.45, "#868e9f"], [0.58, "#fbfcfe"], [0.7, "#98a0b0"], [0.84, "#d6dae3"], [1, "#8d95a6"]].forEach((q) => c.addColorStop(...q)); x.fillStyle = c; x.fillRect(0, 0, 1024, 1024); x.lineWidth = 1; for (let i = 0; i < 250; i++) { x.strokeStyle = `rgb(${i % 2 ? "255 255 255" : "40 48 70"} / ${rnd() * 0.12})`; x.beginPath(); x.arc(512, 512, 6 + i * 2.02, 0, 7); x.stroke(); } });
+    const spun = mat("#ffffff", { map: turned, metalness: 0.35, roughness: 0.36, envMapIntensity: 2 });
+    const ring = (r0, r1, d) => { const q = new T.Shape().absarc(0, 0, r1, 0, TAU); q.holes.push(new T.Path().absarc(0, 0, r0, 0, TAU, true)); return new T.ExtrudeGeometry(q, { depth: d, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 3, curveSegments: 96 }); };
+    const disc = (r, d, m, z, g, r2 = r) => put(new T.CylinderGeometry(r2, r, d, 96).rotateX(Math.PI / 2), m, 0, 0, z + d / 2, g);
+    for (const n of [0, 1, 2, 3]) {
+      const g = group(CX, 0, 0, YAW); g.scale.setScalar(BY); g.visible = false; things[`vault-${n}`] = g;
+      const q = new T.Shape(), a = 43, c = 6; q.moveTo(-a + c, -43); q.lineTo(a - c, -43); q.quadraticCurveTo(a, -43, a, -43 + c); q.lineTo(a, a - c); q.quadraticCurveTo(a, a, a - c, a); q.lineTo(-a + c, a); q.quadraticCurveTo(-a, a, -a, a - c); q.lineTo(-a, -43 + c); q.quadraticCurveTo(-a, -43, -a + c, -43);
+      q.holes.push(new T.Path().absarc(0, 0, R, 0, TAU, true));
+      put(new T.ExtrudeGeometry(q, { depth: 48, bevelEnabled: true, bevelSize: 1.4, bevelThickness: 1.4, bevelSegments: 5, curveSegments: 72 }), shell, 0, CY, -26, g);
+      for (const x of [-32, 32]) for (const z of [-18, 16]) rod(5, 7, x, 0, z, dark, g, 6);
+      const f = group(0, CY, 23.2, 0, g);
+      put(ring(R, R + 4.4, 1.4), bright, 0, 0, 0, f); put(new T.RingGeometry(R + 0.2, R + 4.2, 96), spun, 0, 0, 2, f).castShadow = false;
+      for (let i = 0; i < 16; i++) put(new T.SphereGeometry(0.85, 16, 12), brushed, Math.cos((i / 16) * TAU) * (R + 2.2), Math.sin((i / 16) * TAU) * (R + 2.2), 1.9, f);
+      // Hinge knuckles the door turns on
+      for (const y of [-15, 15]) { rod(2.5, 9, -40.5, y - 4.5, 3.6, bright, f); box(5, 6, 3, -41, y - 3, 0.6, bright, 0.8, f); }
+      // Inside: a lit back, a steel floor, and the notes
+      const back = put(new T.CircleGeometry(R + 1, 72), mat("#3550b8", { roughness: 0.8, emissive: "#22368c", emissiveIntensity: 0.55 }), 0, CY, -20, g); back.castShadow = false;
+      const tube = put(new T.CylinderGeometry(R - 0.1, R - 0.1, 42, 96, 1, true).rotateX(Math.PI / 2), mat("#2c419b", { roughness: 0.6, metalness: 0.3, emissive: "#1c2d78", emissiveIntensity: 0.5 }), 0, CY, 1, g); tube.castShadow = false;
+      box(60, 1.6, 40, 0, CY - 21.6, 0, brushed, 0.3, g);
+      const note = paint(420, 200, (x) => { x.fillStyle = "#a9beff"; x.fillRect(0, 0, 420, 200); x.strokeStyle = "#6f8de8"; x.lineWidth = 5; x.strokeRect(14, 14, 392, 172); x.fillStyle = "#8aa4f2"; x.beginPath(); x.arc(210, 100, 62, 0, 7); x.fill(); });
+      const edge = paint(64, 128, (x) => { x.fillStyle = "#b3c4f7"; x.fillRect(0, 0, 64, 128); x.fillStyle = "#6c84cd"; for (let i = 0; i < 16; i++) x.fillRect(0, i * 8, 64, 2); });
+      const paper = mat("#ffffff", { map: edge }), top = mat("#ffffff", { map: note });
+      for (let i = 0; i < [0, 3, 6, 10][n]; i++) { const b = group((i % 2 ? 13.4 : -13.4) + (rnd() - 0.5), CY - 20 + Math.floor(i / 2) * 7.1, 3 + (rnd() - 0.5) * 4, (rnd() - 0.5) * 0.1, g); put(new T.BoxGeometry(25, 7, 17), [paper, paper, top, top, paper, paper], 0, 3.5, 0, b); box(6.4, 7.2, 17.4, 0, -0.1, 0, mat(["#ffd968", "#d9785c", "#ffffff"][i % 3], { roughness: 0.9 }), 0.1, b); }
+    }
+    const g = group(CX, 0, 0, YAW); g.scale.setScalar(BY); g.visible = false; things["vault-door"] = g;
+    const hinge = group(-40.5, CY, 26.8, 0, g), d = group(40.5, 0, -1.6, 0, hinge);
+    // The plug goes into the safe; the plate closes over its rim
+    disc(R - 2.4, 9, brushed, -9, d, R - 1); disc(R - 5, 1.2, spun, -10.2, d); disc(R + 3.4, 4.6, spun, 0, d); put(ring(R - 6, R - 3.4, 0.6), brushed, 0, 0, 4.6, d); disc(R - 6, 1.1, shell, 4.4, d);
+    for (let i = 0; i < 12; i++) put(new T.SphereGeometry(1, 16, 12), brushed, Math.cos(((i + 0.5) / 12) * TAU) * (R - 0.4), Math.sin(((i + 0.5) / 12) * TAU) * (R - 0.4), 4.9, d);
+    for (const y of [-15, 15]) box(9, 5, 3.4, -38, y - 2.5, 2.3, bright, 1, d);
+    // Seen once it's open: the bars that hold the bolts
+    disc(9, 2.4, brushed, -12.4, d); for (let i = 0; i < 4; i++) { const b = box(4, 44, 1.6, 0, -22, -11.6, bright, 0.5, d); b.rotation.z = (i / 4) * Math.PI; }
+    const bolts = Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * TAU, b = group(0, 0, -5, 0, d); b.rotation.z = a; const p = put(new T.CylinderGeometry(2.3, 2.3, 9, 32).rotateZ(Math.PI / 2), chrome, R - 3, 0, 0, b); return p; });
+    // The wheel
+    const w = group(0, 0, 5.5, 0, d); disc(6.6, 3, bright, 0, w); disc(4.6, 6, chrome, 2, w, 3.8); put(new T.SphereGeometry(3.8, 40, 24), chrome, 0, 0, 8, w).scale.z = 0.5;
+    put(new T.TorusGeometry(15, 1.5, 20, 96), chrome, 0, 0, 6, w);
+    for (let i = 0; i < 5; i++) { const s = group(0, 0, 6, 0, w); s.rotation.z = (i / 5) * TAU; put(new T.CylinderGeometry(1.1, 1.1, 21, 24), chrome, 0, 10.5, 0, s); put(new T.SphereGeometry(2, 24, 18), black, 0, 21.5, 0, s); }
+    const ease = (a) => { a = Math.min(1, Math.max(0, a)); return a * a * (3 - 2 * a); };
+    /** From shut to wide open. The wheel turns and the bolts draw back before the door moves. */
+    moves["vault-door"] = (t) => { const k = ease(t / 0.45); w.rotation.z = k * 2.6; bolts.forEach((b) => (b.position.x = R - 3 - k * 5)); hinge.rotation.y = -1.98 * ease((t - 0.38) / 0.62); };
+  }
 } else {
   // ---- Pegboard wall
   const peg = paint(512, 512, (x) => { x.fillStyle = "#d3def8"; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 2500; i++) { x.fillStyle = `rgb(${190 + rnd() * 40} ${200 + rnd() * 30} 235 / .16)`; x.fillRect(rnd() * 512, rnd() * 512, 3, 1); } for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const [a, b] = [32 + i * 64, 32 + j * 64]; x.fillStyle = "#fff"; x.beginPath(); x.arc(a, b + 1.6, 6.4, 0, 7); x.fill(); x.fillStyle = "#8b97b8"; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill(); x.fillStyle = "#59668c"; x.beginPath(); x.arc(a, b - 1.4, 4.6, 0, 7); x.fill(); } });

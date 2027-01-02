@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { isFixed } from "@/lib/shop";
 import { Phone, Search } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
@@ -9,27 +10,30 @@ import { useThreads } from "@/lib/news";
 import { saidOf, stateOf, sumOf, whoOf } from "@/lib/thread";
 import { naira } from "@/lib/words";
 import { useBar } from "@/parts/bar";
-import { Ledge, onLedge } from "@/parts/room";
+import { Ledge, onLedge, Who } from "@/parts/room";
 import { C, FONT } from "@/theme";
 import { Count, Face, Pills, Press, T, Thing } from "@/ui";
 
 /** Everyone you're talking to, with the job being worked on as a card on top. */
 export default function Messages() {
-  const all = useThreads();
+  const all = useThreads(true);
   const { top } = useSafeAreaInsets();
   const space = useBar();
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<"All" | "New" | "Done">("All");
   const fresh = all.reduce((n, t) => n + t.fresh, 0);
   const typed = q.trim().toLowerCase();
-  const list = all.filter((t) => (only === "All" || (only === "New" ? t.fresh > 0 : t.job?.stage === "released" || t.bench?.stage === "checking")) && [t.person, t.about, ...t.messages.map((m) => m.text ?? "")].join(" ").toLowerCase().includes(typed));
+  const list = all.filter((t) => (only === "All" || (only === "New" ? t.fresh > 0 : t.job?.stage === "released" || (!!t.bench && isFixed(t.bench)))) && [t.person, t.about, ...t.messages.map((m) => m.text ?? "")].join(" ").toLowerCase().includes(typed));
   const now = typed || only !== "All" ? undefined : all.find((t) => (t.job?.stage ?? t.bench?.stage) === "working");
   return (
     <View style={{ flex: 1, backgroundColor: C.white, paddingTop: top + 12 }}>
       <View style={{ paddingHorizontal: 16, gap: 12, paddingBottom: 12 }}>
-        <T size={27} accessibilityRole="header">
-          Messages
-        </T>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <T size={27} accessibilityRole="header">
+            Messages
+          </T>
+          <Who />
+        </View>
         <View>
           <Search color={C.ink} size={18} style={{ position: "absolute", zIndex: 1, top: 14, left: 14 }} />
           <TextInput value={q} onChangeText={setQ} placeholder="Search people or jobs" placeholderTextColor={C.muted} accessibilityLabel="Search messages" returnKeyType="search" clearButtonMode="while-editing" style={{ height: 46, paddingLeft: 42, paddingRight: 14, borderRadius: 12, backgroundColor: "#eceff6", fontFamily: FONT.normal, fontSize: 16, color: C.ink }} />
@@ -41,9 +45,9 @@ export default function Messages() {
           <Press sink={0.985} accessibilityLabel={`${now.about}, ${stateOf(now)}. Open the chat`} onPress={() => router.push(`/chat/${now.id}`)} style={{ marginHorizontal: 12, marginTop: 4, marginBottom: 12, borderRadius: 20, overflow: "hidden", backgroundColor: C.brand }}>
             <Ledge height={156} from={0.64} shop={!now.job}>
               <View style={{ position: "absolute", right: 4, top: onLedge(156, 158) }}>
-                <Thing trade={now.trade} fixed={now.fixed} size={158} live />
+                <Thing trade={now.trade} what={now.about} fixed={now.fixed} size={158} live />
               </View>
-              <View style={{ width: "56%", padding: 16 }}>
+              <View style={[{ width: "56%", padding: 16 }, !now.job && { width: "52%", margin: 10, padding: 10, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.88)" }]}>
                 <T size={21}>{now.job ? `Back ${now.job.due}` : `Due ${now.bench!.due}`}</T>
                 <T size={14} style={{ marginTop: 2 }}>
                   {now.job ? `${firstName(now.job)} is fixing your ${now.about}` : `${now.about} for ${now.person}`}
@@ -76,7 +80,7 @@ export default function Messages() {
                 <View>
                   <View style={{ width: 58, height: 58, borderRadius: 18, overflow: "hidden", backgroundColor: C.wall, alignItems: "center", justifyContent: "flex-end" }}>
                     <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 14, backgroundColor: "#d4a070" }} />
-                    <Thing trade={t.trade} fixed={t.fixed} size={56} />
+                    <Thing trade={t.trade} what={t.about} fixed={t.fixed} size={56} />
                   </View>
                   <View style={{ position: "absolute", right: -7, bottom: -5, padding: 2, borderRadius: 15, backgroundColor: C.white }}>
                     <Face name={t.person} size={23} color={C.brand} />

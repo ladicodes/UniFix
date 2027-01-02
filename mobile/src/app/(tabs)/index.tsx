@@ -1,18 +1,21 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import type { TradeSlug } from "@/lib/campus";
 import { isHeld, totalOf, useJobs, type Stage } from "@/lib/jobs";
 import { useSide } from "@/lib/news";
+import { useOffers } from "@/lib/offers";
 import { useRequests } from "@/lib/requests";
-import { useShop, type Ask } from "@/lib/shop";
+import { isFixed, useShop, type Ask } from "@/lib/shop";
 import { JOB_STATE, naira, SHOP_STATE, things } from "@/lib/words";
 import { useBar } from "@/parts/bar";
 import { BenchTag, JobTag, NextTag, RequestTag } from "@/parts/job";
 import { Offer } from "@/parts/offer";
-import { Ring, Room, Sign, Who, type Standing } from "@/parts/room";
+import { Ring, Room, Sign, Status, Who, type Standing } from "@/parts/room";
+import { Vault } from "@/parts/vault";
 import { C } from "@/theme";
-import { Cash, Press, T, Thing } from "@/ui";
+import { Press, T, Thing } from "@/ui";
 
 const ORDER: Stage[] = ["finished", "quoted", "working", "reported"];
 
@@ -33,6 +36,7 @@ function usePicked() {
 function Customer() {
   const jobs = useJobs();
   const { posted } = useRequests();
+  const { bids } = useOffers();
   const [picked, pick] = usePicked();
   const space = useBar();
   const on = ORDER.flatMap((s) => jobs.filter((j) => j.stage === s));
@@ -42,8 +46,8 @@ function Customer() {
   const asked = jobs.find((j) => j.id === picked);
   const list = asked && !on.includes(asked) ? [asked, ...on] : on;
   const all: Standing[] = [
-    ...list.map((j) => ({ id: j.id, trade: j.trade, label: `${j.what}. ${JOB_STATE[j.stage]}`, fixed: j.stage === "finished" || j.stage === "released", compare: j.stage === "finished" })),
-    ...posted.map((r) => ({ id: `r${r.id}`, trade: r.trade, label: `${r.what}. Waiting for prices` })),
+    ...list.map((j) => ({ id: j.id, trade: j.trade, what: j.what, label: `${j.what}. ${JOB_STATE[j.stage]}`, fixed: j.stage === "finished" || j.stage === "released", compare: j.stage === "finished" })),
+    ...posted.map((r) => ({ id: `r${r.id}`, trade: r.trade, what: r.what, label: `${r.what}. ${bids[r.id]?.length ?? 0} offers` })),
     { id: "next", label: "Post a job" },
   ];
   const at = Math.max(0, all.findIndex((t) => t.id === picked));
@@ -57,8 +61,11 @@ function Customer() {
         onAt={(i) => pick(all[i]!.id)}
         head={
           <>
-            <Who>{todo ? `${things(todo)} ${todo === 1 ? "needs" : "need"} you` : list.length ? "Nothing needs you" : "Welcome"}</Who>
-            <Ring />
+            <Status>{todo ? `${things(todo)} ${todo === 1 ? "needs" : "need"} you` : list.length ? "Nothing needs you" : "Welcome"}</Status>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Ring />
+              <Who />
+            </View>
           </>
         }
         below={<Held title="Held until you say so" jobs={held.map((j) => ({ id: j.id, trade: j.trade, fixed: j.stage === "finished", sum: totalOf(j) }))} space={space} />}
@@ -77,17 +84,17 @@ function Repairer() {
   const job = jobs[at]!;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1 }}>
         <Room
-          things={jobs.map((j) => ({ id: j.id, trade: j.trade, fixed: j.stage === "checking", label: `${j.what}. ${SHOP_STATE[j.stage]}` }))}
+          things={jobs.map((j) => ({ id: j.id, trade: j.trade, fixed: isFixed(j), label: `${j.what}. ${SHOP_STATE[j.stage]}` }))}
           at={at}
           onAt={(i) => pick(jobs[i]!.id)}
           open={open}
           head={
             <>
-              <Who />
-              <Sign open={open} />
               <Ring />
+              <Sign open={open} />
+              <Who />
             </>
           }
           below={
@@ -97,7 +104,7 @@ function Repairer() {
                   {open ? "Broken near you" : "You’re closed"}
                 </T>
                 <T color="rgba(255,255,255,0.85)" style={{ paddingHorizontal: 20, marginTop: 3 }}>
-                  {open ? "Send a price. They pick one, pay in, and it comes to you." : "New jobs go to other people until you turn the sign round."}
+                  {open ? "Take their price or send yours. If they pick you, they pay in first." : "New jobs go to other people until you turn the sign round."}
                 </T>
                 {open && (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" decelerationRate="fast" snapToInterval={292} contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 26 }}>
@@ -107,7 +114,7 @@ function Repairer() {
                   </ScrollView>
                 )}
               </View>
-              <Held title="Held for you" jobs={jobs.map((j) => ({ id: j.id, trade: j.trade, fixed: j.stage === "checking", sum: j.price }))} space={space} />
+              <Held title="Held for you" jobs={jobs.filter((j) => j.stage !== "paid").map((j) => ({ id: j.id, trade: j.trade, fixed: isFixed(j), sum: j.price }))} space={space} />
             </>
           }
         >
@@ -118,7 +125,7 @@ function Repairer() {
   );
 }
 
-/** What's being held, in the cupboard under the counter. */
+/** What's being held, in the vault under the counter. */
 function Held({ title, jobs, space }: { title: string; jobs: { id: string; trade: TradeSlug; fixed: boolean; sum: number }[]; space: number }) {
   const held = jobs.reduce((n, j) => n + j.sum, 0);
   return (
@@ -128,12 +135,15 @@ function Held({ title, jobs, space }: { title: string; jobs: { id: string; trade
         <T size={31} color={C.white} style={{ marginTop: 2 }}>
           {naira(held)}
         </T>
-        <T color={C.white} style={{ marginTop: 8, textDecorationLine: "underline" }}>
-          See your money
-        </T>
+        <View style={{ alignSelf: "flex-start", marginTop: 13, minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 12, borderRadius: 99, backgroundColor: C.white }}>
+          <T size={14} medium>
+            See your money
+          </T>
+          <ArrowRight color={C.brand} size={17} strokeWidth={2.2} />
+        </View>
       </View>
-      <View style={{ backgroundColor: C.gap, borderRadius: 10, paddingHorizontal: 8, boxShadow: "inset 0px 8px 16px rgba(5,7,15,0.55)" }}>
-        <Cash held={held} size={148} />
+      <View style={{ width: 138, height: 142, alignItems: "center", justifyContent: "flex-end", overflow: "hidden", backgroundColor: C.gap, borderRadius: 10, boxShadow: "inset 0px 8px 16px rgba(5,7,15,0.55)" }}>
+        <Vault held={held} size={172} />
       </View>
     </Press>
   );
@@ -150,10 +160,10 @@ const AskNote = ({ ask: a, lean }: { ask: Ask; lean: number }) => (
         </T>
         <T style={{ fontSize: 16, marginTop: 4 }}>{a.what}</T>
         <T size={13} muted style={{ marginTop: 6 }}>
-          Usually {naira(a.usual[0])} to {naira(a.usual[1])}
+          {a.estimate ? `${a.customer} would pay ${naira(a.estimate)}. ` : ""}Usually {naira(a.usual[0])} to {naira(a.usual[1])}
         </T>
       </View>
-      <Thing trade={a.trade} size={84} />
+      <Thing trade={a.trade} what={a.what} size={84} />
     </View>
     <Offer ask={a} />
   </View>
