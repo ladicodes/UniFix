@@ -9,6 +9,7 @@ import { firstName, nextUp, totalOf, updateJob, type Job, type Stage } from "@/l
 import { forget, useOffers } from "@/lib/offers";
 import { takeDown, type Request } from "@/lib/requests";
 import { finishJob, isFixed, setStage, type ShopJob, type ShopStage } from "@/lib/shop";
+import { awaitAnswer, stopAnswer } from "@/lib/live";
 import { chime } from "@/lib/sound";
 import { kindOf, linesOf } from "@/lib/kinds";
 import { naira } from "@/lib/words";
@@ -315,6 +316,7 @@ export function BenchTag({ job }: { job: ShopJob }) {
   const done = () => {
     if (ticked.length < kindOf(job.what, job.trade).tests.length) return setShort(true);
     thud();
+    awaitAnswer(job.id, job.messages.length, 10_000, { title: `${customer} is happy`, body: `${naira(job.price)} is yours.` });
     finishJob(job.id, `It’s done. I tested it: ${ticked.map((t) => t.toLowerCase()).join(", ")}.`, (j) => {
       chime("good");
       toast(`${j.customer} is happy. ${naira(j.price)} is yours.`);
@@ -354,7 +356,13 @@ export function BenchTag({ job }: { job: ShopJob }) {
       {stage === "agreed" && <Button onPress={() => to("working")}>Start the job</Button>}
       {stage === "working" && <Button onPress={done}>It’s done</Button>}
       {stage === "checking" && (
-        <Button kind="second" onPress={() => to("working")}>
+        <Button
+          kind="second"
+          onPress={() => {
+            stopAnswer(job.id);
+            to("working");
+          }}
+        >
           It isn’t done yet
         </Button>
       )}

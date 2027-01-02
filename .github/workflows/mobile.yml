@@ -36,6 +36,15 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Types
         run: npm run typecheck
+      # Phones keep pictures from the last APK until this number changes, and would show the wrong ones.
+      - name: Number this build
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+          '
       - name: Make the Android project
         run: npx expo prebuild --platform android --no-install
       # After the Android project exists, because the cache is keyed on its files.

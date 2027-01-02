@@ -3,6 +3,9 @@ import { Linking } from "react-native";
 import { WebView } from "react-native-webview";
 import { PAGE } from "@/parts/citypage";
 
+/** The page needs an address of its own, or the phone won't keep what it downloaded. Nothing is ever fetched from it. */
+const HOME = "https://map.unifix.invalid/";
+
 export interface Frame {
   send: (message: string) => void;
 }
@@ -14,13 +17,13 @@ export function CityFrame({ ref, onHear, onFail }: { ref: Ref<Frame>; onHear: (m
   return (
     <WebView
       ref={web}
-      source={{ html: PAGE }}
+      source={{ html: PAGE, baseUrl: HOME }}
       originWhitelist={["*"]}
       onMessage={(e) => onHear(e.nativeEvent.data)}
       onError={onFail}
       // The map's page stays the map's page.
       onShouldStartLoadWithRequest={(r) => {
-        if (r.url === "about:blank" || r.url.startsWith("data:")) return true;
+        if (r.url === "about:blank" || r.url.startsWith("data:") || r.url.startsWith(HOME)) return true;
         if (r.navigationType === "click") void Linking.openURL(r.url);
         return false;
       }}

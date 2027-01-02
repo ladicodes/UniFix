@@ -2,11 +2,12 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import { router } from "expo-router";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
-import { useOffers } from "@/lib/offers";
+import { deskNow } from "@/lib/desk";
+import { answersComing, useLive } from "@/lib/live";
+import { offersComing } from "@/lib/offers";
 import { naira } from "@/lib/words";
 
-// Notes on the phone's own screen, with our own sound. They come from the app itself until the backend can send them,
-// so they only arrive while the phone still lets the app run.
+// Notes on the phone's own screen, with our own sound. The app sets them up itself until the backend can send them.
 const SOUND = "unifix_notify.wav";
 const CHANNEL = "offers";
 // Expo Go on Android has no notifications, and neither does the browser preview.
@@ -27,22 +28,50 @@ export async function askToNotify() {
   }
 }
 
-/** Tells you about offers when you're in another app, and opens them when you press one. */
-export function useNotify() {
-  const { latest } = useOffers();
+/** What's about to happen, soonest first. A few at most, so a busy job doesn't fill the screen. */
+const coming = () => {
+  const { tell } = deskNow().me;
+  return [
+    ...(tell.prices ? offersComing() : []).map(({ request, bid, at }) => ({ at, title: `${bid.pro.name.split(" ")[0]} offers ${naira(bid.price)}`, body: `Rated ${bid.pro.rating.toFixed(1)}. ${request.what}`, to: `/offers/${request.id}` })),
+    ...(tell.messages ? answersComing() : []).map(({ id, at, title, body }) => ({ at, title, body, to: `/chat/${id}` })),
+  ]
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 5);
+};
+
+/**
+ * Tells you about offers and answers when you've left the app, and opens them when you press one.
+ * The phone stops the app once you leave, so it's told what's coming on your way out, and shows it by itself.
+ */
+export function Notify() {
+  const waiting = Object.keys(useLive()).length > 0;
+  // You've written to someone, so there's an answer to hear about.
+  useEffect(() => void (waiting && askToNotify()), [waiting]);
   useEffect(() => {
-    if (!CAN || !latest || AppState.currentState === "active") return;
-    const { bid, request } = latest;
-    void load()
-      .then(async (N) => {
-        if (!(await N.getPermissionsAsync()).granted) return;
-        await N.scheduleNotificationAsync({
-          content: { title: `${bid.pro.name.split(" ")[0]} offers ${naira(bid.price)}`, body: `Rated ${bid.pro.rating.toFixed(1)}. ${request.what}`, sound: SOUND, data: { to: `/offers/${request.id}` } },
-          trigger: Platform.OS === "android" ? { channelId: CHANNEL } : null,
-        });
-      })
-      .catch(() => {});
-  }, [latest]);
+    if (!CAN) return;
+    let turn = 0;
+    const sub = AppState.addEventListener("change", (state) => {
+      // Passing through on the way in or out, or the phone's own question on top.
+      if (state === "inactive") return;
+      const mine = ++turn;
+      const list = state === "background" ? coming() : [];
+      void load()
+        .then(async (N) => {
+          await N.cancelAllScheduledNotificationsAsync();
+          if (!list.length || !(await N.getPermissionsAsync()).granted) return;
+          for (const { at, title, body, to } of list) {
+            // Back already.
+            if (mine !== turn) return;
+            await N.scheduleNotificationAsync({
+              content: { title, body, sound: SOUND, data: { to } },
+              trigger: { type: N.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round((at - Date.now()) / 1000)), channelId: CHANNEL },
+            });
+          }
+        })
+        .catch(() => {});
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!CAN) return;
     let sub: { remove: () => void } | undefined;
@@ -52,7 +81,7 @@ export function useNotify() {
         if (over) return;
         sub = N.addNotificationResponseReceivedListener((r) => {
           const to = r.notification.request.content.data?.to;
-          if (typeof to === "string" && to.startsWith("/offers/")) router.navigate(to as "/");
+          if (typeof to === "string" && /^\/(offers|chat)\//.test(to)) router.navigate(to as "/");
         });
       })
       .catch(() => {});
@@ -61,4 +90,5 @@ export function useNotify() {
       sub?.remove();
     };
   }, []);
+  return null;
 }

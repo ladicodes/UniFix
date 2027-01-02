@@ -8,6 +8,7 @@ import { deskNow } from "@/lib/desk";
 const FILES = {
   offer: require("../../assets/sounds/offer.wav"),
   good: require("../../assets/sounds/good.wav"),
+  said: require("../../assets/sounds/said.wav"),
   wrong: require("../../assets/sounds/wrong.wav"),
   ring: require("../../assets/sounds/ring.wav"),
   calling: require("../../assets/sounds/calling.wav"),
@@ -49,7 +50,7 @@ const stop = (name: Sound) => {
 };
 
 /** The app's own small sounds. Off when "Sounds" is off in your details. */
-export const chime = (name: "offer" | "good" | "wrong") => void (deskNow().me.sounds && play(name));
+export const chime = (name: "offer" | "good" | "said" | "wrong") => void (deskNow().me.sounds && play(name));
 
 /** What you hear on a call: being put through, theirs ringing, yours ringing, picked up, and hung up. */
 export function useCallSounds(call: Call | null) {

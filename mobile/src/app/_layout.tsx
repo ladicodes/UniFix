@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall } from "@/lib/call";
 import { useFresh } from "@/lib/fresh";
-import { useNotify } from "@/lib/notify";
+import { Notify } from "@/lib/notify";
 import { useCallSounds } from "@/lib/sound";
 import { useSession, useSessionKnown } from "@/lib/session";
 import { CallBar, CallScreen } from "@/parts/call";
@@ -17,6 +17,7 @@ import { Intro } from "@/parts/intro";
 import { OfferNote } from "@/parts/bid";
 import { Receipt } from "@/parts/receipt";
 import { Toasts } from "@/parts/toast";
+import { SaidNote } from "@/parts/typing";
 import { C } from "@/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -43,7 +44,6 @@ function Screens() {
   const user = useSession();
   const known = useSessionKnown();
   useCallSounds(call);
-  useNotify();
   const edges = useSafeAreaInsets();
   // The intro covers this moment.
   if (!known) return <View style={{ flex: 1, backgroundColor: C.ground }} />;
@@ -71,8 +71,10 @@ function Screens() {
           </Stack.Protected>
         </Stack>
       </SafeAreaInsetsContext.Provider>
+      {!!user && !call && <SaidNote />}
       {!!user && !call && <OfferNote />}
       <Toasts />
+      <Notify />
       <Receipt />
       {call && !call.small && <CallScreen call={call} />}
     </View>

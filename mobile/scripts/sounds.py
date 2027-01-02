@@ -71,3 +71,5 @@ save("calling", 1.3, [(0, 1, hum(n["D5"], 0.13)), (0.2, 0.6, hum(n["D5"], 0.1))]
 save("ringing", 3.0, [(0, 0.8, hum(n["G4"], 0.5)), (0.56, 0.8, hum(n["B4"], 0.7))], 0.3)
 save("answered", 0.5, [(0, 0.7, bar(n["G4"], 0.3)), (0.1, 0.9, bar(n["D5"], 0.38))], 0.45)
 save("ended", 0.85, [(0, 0.9, bar(n["D5"], 0.4)), (0.15, 0.85, bar(n["B4"], 0.4)), (0.3, 0.9, bar(n["E4"], 0.55, 1.3))], 0.5)
+# Someone wrote back. Softer than the rest, because it comes often.
+save("said", 0.3, [(0, 0.5, knock(610, 0.05)), (0.03, 0.55, bar(n["B5"], 0.25, 0.8))], 0.26)

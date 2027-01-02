@@ -76,6 +76,17 @@ function bidFrom(r: Request, pro: CampusPro, i: number): Bid {
   return { id: `${r.id}-${pro.id}`, pro, price, parts, note: r.to ? `I’ve read it. That’s my price for the ${parts ? "part and the work" : "whole job"}.` : SAYS[i % SAYS.length]!, minutes: at && from ? between(at, from).minutes : 4 + ((i * 7) % 15) };
 }
 
+/** Who still has to answer each posted job, and when the next one does. */
+const asking = new Map<number, { people: CampusPro[]; i: number; at: number }>();
+const gap = (i: number) => 3200 + (i % 3) * 1400;
+/** Offers on their way, and when they land, for a phone that has to be told before the app stops running. */
+export const offersComing = () =>
+  [...asking].flatMap(([id, { people, i, at }]) => {
+    const r = requestNow(id);
+    if (!r || r.paused) return [];
+    return people.slice(i).map((pro, k) => ({ request: r, bid: bidFrom(r, pro, i + k), at: at + Array.from({ length: k }, (_, x) => gap(i + x + 1)).reduce((a, b) => a + b, 0) }));
+  });
+
 /** Ask everyone nearby. Call it once, when the job is posted. */
 export function askAround(id: number, except?: string) {
   const first = requestNow(id);
@@ -83,17 +94,21 @@ export function askAround(id: number, except?: string) {
   const had = new Set((state.bids[id] ?? []).map((b) => b.pro.id).concat(except ?? []));
   const people = peopleFor(first).filter((p) => !had.has(p.id));
   let i = 0;
+  const wait = (ms: number) => {
+    asking.set(id, { people, i, at: Date.now() + ms });
+    setTimeout(next, ms);
+  };
   const next = () => {
     const r = requestNow(id);
-    if (!r || i >= people.length) return;
+    if (!r || i >= people.length) return void asking.delete(id);
     if (!r.paused) {
       const bid = bidFrom(r, people[i]!, i);
       i++;
       change({ bids: { ...state.bids, [id]: [...(state.bids[id] ?? []), bid] }, latest: { request: r, bid } });
     }
-    setTimeout(next, r.paused ? 1500 : 3200 + (i % 3) * 1400);
+    wait(r.paused ? 1500 : gap(i));
   };
-  setTimeout(next, 2600);
+  wait(2600);
 }
 
 /** You asked one person, and now you want to hear from the rest too. */

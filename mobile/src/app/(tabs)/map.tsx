@@ -117,6 +117,7 @@ export default function Around() {
       <CityMap
         ref={map}
         style={StyleSheet.absoluteFill}
+        here={here}
         you={you.at}
         to={on?.at}
         onReady={() => setReady(true)}

@@ -30,7 +30,7 @@ export interface City {
 }
 
 /** A real map of Lagos, to move around in. It doesn't go past the edge of the state. */
-export function CityMap({ ref, pins, you, to, onPin, onReady, style }: { ref?: Ref<City>; pins: CityPin[]; you: Point; /** Draws a line from you to here. */ to?: Point; onPin?: (id: string) => void; onReady?: () => void; style?: StyleProp<ViewStyle> }) {
+export function CityMap({ ref, pins, you, to, onPin, onReady, here = true, style }: { ref?: Ref<City>; pins: CityPin[]; you: Point; /** Draws a line from you to here. */ to?: Point; onPin?: (id: string) => void; onReady?: () => void; /** Whether you’re looking at it. It can load before you are. */ here?: boolean; style?: StyleProp<ViewStyle> }) {
   const frame = useRef<Frame>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [again, setAgain] = useState(0);
@@ -46,6 +46,15 @@ export function CityMap({ ref, pins, you, to, onPin, onReady, style }: { ref?: R
     const t = setTimeout(() => setState("failed"), 20_000);
     return () => clearTimeout(t);
   }, [state, again]);
+  // It gave up while nobody was looking, so try again now that somebody is.
+  const looked = useRef(here);
+  useEffect(() => {
+    const came = here && !looked.current;
+    looked.current = here;
+    if (!came || state !== "failed") return;
+    setState("loading");
+    setAgain((n) => n + 1);
+  }, [here, state]);
   const hear = (text: string) => {
     let m: { type?: string; id?: string };
     try {

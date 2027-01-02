@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { isFixed } from "@/lib/shop";
 import { Phone, Search } from "lucide-react-native";
 import { useState } from "react";
@@ -6,17 +6,21 @@ import { ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { startCall } from "@/lib/call";
 import { firstName } from "@/lib/jobs";
+import { doingWords, isOnline, stepOf, useLive } from "@/lib/live";
 import { useThreads } from "@/lib/news";
 import { saidOf, stateOf, sumOf, whoOf } from "@/lib/thread";
 import { naira } from "@/lib/words";
 import { useBar } from "@/parts/bar";
 import { Ledge, onLedge, Who } from "@/parts/room";
+import { Dots, Ticks } from "@/parts/typing";
 import { C, FONT } from "@/theme";
 import { Count, Face, Pills, Press, T, Thing } from "@/ui";
 
 /** Everyone you're talking to, with the job being worked on as a card on top. */
 export default function Messages() {
   const all = useThreads(true);
+  const lives = useLive();
+  const here = useIsFocused();
   const { top } = useSafeAreaInsets();
   const space = useBar();
   const [q, setQ] = useState("");
@@ -45,7 +49,7 @@ export default function Messages() {
           <Press sink={0.985} accessibilityLabel={`${now.about}, ${stateOf(now)}. Open the chat`} onPress={() => router.push(`/chat/${now.id}`)} style={{ marginHorizontal: 12, marginTop: 4, marginBottom: 12, borderRadius: 20, overflow: "hidden", backgroundColor: C.brand }}>
             <Ledge height={156} from={0.64} shop={!now.job}>
               <View style={{ position: "absolute", right: 4, top: onLedge(156, 158) }}>
-                <Thing trade={now.trade} what={now.about} fixed={now.fixed} size={158} live />
+                <Thing trade={now.trade} what={now.about} fixed={now.fixed} size={158} live={here} />
               </View>
               <View style={[{ width: "56%", padding: 16 }, !now.job && { width: "52%", margin: 10, padding: 10, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.88)" }]}>
                 <T size={21}>{now.job ? `Back ${now.job.due}` : `Due ${now.bench!.due}`}</T>
@@ -73,6 +77,7 @@ export default function Messages() {
         )}
         {list.map((t) => {
           const m = t.messages.at(-1)!;
+          const live = lives[t.id];
           const day = m.at === "Now" ? "Now" : t.messages.findLast((x) => x.day)?.day;
           return (
             <View key={t.id} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 14 }}>
@@ -84,6 +89,7 @@ export default function Messages() {
                   </View>
                   <View style={{ position: "absolute", right: -7, bottom: -5, padding: 2, borderRadius: 15, backgroundColor: C.white }}>
                     <Face name={t.person} size={23} color={C.brand} />
+                    {isOnline(live, t.id) && <View accessibilityLabel="Online" style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: C.white, backgroundColor: C.ink }} />}
                   </View>
                 </View>
                 <View style={{ flex: 1 }}>
@@ -95,10 +101,19 @@ export default function Messages() {
                       {day === "Today" ? m.at : day}
                     </T>
                   </View>
-                  <T numberOfLines={1} muted={!t.fresh}>
-                    {m.from === "you" && !m.call ? "You: " : ""}
-                    {saidOf(t, m)}
-                  </T>
+                  {live?.doing ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <T color={C.brand}>{doingWords(live.doing)}</T>
+                      <Dots size={4.5} color={C.brand} />
+                    </View>
+                  ) : (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                      {m.from === "you" && !m.call && <Ticks step={stepOf(live, t.messages, t.messages.length - 1)} size={16} />}
+                      <T numberOfLines={1} muted={!t.fresh} style={{ flex: 1 }}>
+                        {saidOf(t, m)}
+                      </T>
+                    </View>
+                  )}
                   <T size={13} muted numberOfLines={1}>
                     {t.about}, {naira(sumOf(t))}
                   </T>

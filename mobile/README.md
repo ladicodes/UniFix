@@ -24,6 +24,8 @@ Anything added to `../frontend/src/lib` must work without a browser page: no `do
 
 GitHub builds one every time the app or the shared code changes: Actions → **mobile** → the newest run → `UniFix.apk` at the bottom. You can also press "Run workflow" there.
 
+GitHub gives each APK its own build number (`versionCode`). If you build one yourself, set a higher number first. With the same number, phones that had the old APK show old pictures in the wrong places.
+
 It's signed with the public test key, which is fine for trying it on your own phones. The Play Store needs a private key, which must never be put in this repository.
 
 ## Updates without a new APK

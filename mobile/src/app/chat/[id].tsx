@@ -10,12 +10,14 @@ import { startCall } from "@/lib/call";
 import { markSeen } from "@/lib/desk";
 import { firstName, isHeld, totalOf, updateJob, type Job, type Message } from "@/lib/jobs";
 import { sumOfLines, type Price } from "@/lib/kinds";
+import { doingWords, hereWords, isOnline, stepOf, useLive, write, type Step } from "@/lib/live";
 import { useThreads } from "@/lib/news";
-import { QUICK, send, stateOf, sumOf, whoOf, type Thread } from "@/lib/thread";
+import { QUICK, stateOf, sumOf, whoOf, type Thread } from "@/lib/thread";
 import { naira } from "@/lib/words";
 import { C, FONT, SMALL_SHADOW } from "@/theme";
 import { Quote } from "@/parts/quote";
 import { printReceipt } from "@/parts/receipt";
+import { Dots, Ticks, Typing } from "@/parts/typing";
 import { MicKey, Recorder, Voice } from "@/parts/voice";
 import { Vault } from "@/parts/vault";
 import { Button, Face, Press, T, Thing, thud, tick } from "@/ui";
@@ -35,16 +37,18 @@ function Talk({ thread: t }: { thread: Thread }) {
   const name = t.person.split(" ")[0]!;
   const count = t.messages.length;
   useEffect(() => void markSeen(t.id, count), [t.id, count]);
+  const live = useLive()[t.id];
+  const spot = (t.ask ?? t.bench)?.spot;
   const text = draft.trim();
   const say = () => {
     if (!text) return;
     tick();
-    send(t, { from: "you", at: "Now", text });
+    write(t, { from: "you", at: "Now", text });
     setDraft("");
   };
   const picture = async () => {
     const got = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
-    if (!got.canceled) send(t, { from: "you", at: "Now", photo: got.assets[0]!.uri });
+    if (!got.canceled) write(t, { from: "you", at: "Now", photo: got.assets[0]!.uri });
   };
   const quick = QUICK[t.job ? t.job.stage : t.ask ? "ask" : t.bench!.stage === "working" ? "bench" : t.bench!.stage];
   return (
@@ -59,9 +63,22 @@ function Talk({ thread: t }: { thread: Thread }) {
             <T medium numberOfLines={1} accessibilityRole="header" style={{ fontSize: 16 }}>
               {t.person}
             </T>
-            <T size={13} muted numberOfLines={1}>
-              {t.job ? t.job.record : (t.ask ?? t.bench!).spot}
-            </T>
+            {live?.doing ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <T size={13} color={C.brand} numberOfLines={1}>
+                  {doingWords(live.doing)}
+                </T>
+                <Dots size={4} color={C.brand} />
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                {isOnline(live, t.id) && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.brand }} />}
+                <T size={13} muted numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {hereWords(live, t.id)}
+                  {spot ? `, ${spot}` : ""}
+                </T>
+              </View>
+            )}
           </View>
           {([false, true] as const).map((video) => (
             <Press key={String(video)} onPress={() => startCall(whoOf(t), video)} accessibilityLabel={video ? `Video call ${name}` : `Call ${name}`} style={s.key}>
@@ -85,8 +102,9 @@ function Talk({ thread: t }: { thread: Thread }) {
 
       <ScrollView ref={log} onContentSizeChange={() => log.current?.scrollToEnd({ animated: false })} keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 4 }}>
         {t.messages.map((m, i) => (
-          <Said key={i} m={m} thread={t} last={t.messages[i + 1]?.from !== m.from || t.messages[i + 1]?.at !== m.at} fresh={m.at === "Now"} onAsk={(text) => (setDraft(text), box.current?.focus())} />
+          <Said key={i} m={m} step={stepOf(live, t.messages, i)} thread={t} last={t.messages[i + 1]?.from !== m.from || t.messages[i + 1]?.at !== m.at} fresh={m.at === "Now"} onAsk={(text) => (setDraft(text), box.current?.focus())} />
         ))}
+        {live?.doing && <Typing doing={live.doing} name={name} />}
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(bottom, 10) }}>
@@ -119,7 +137,7 @@ function Talk({ thread: t }: { thread: Thread }) {
         </ScrollView>
         <View style={s.composer}>
           {talking ? (
-            <Recorder onStop={() => setTalking(false)} onSend={(note) => send(t, { from: "you", at: "Now", ...note })} />
+            <Recorder onStop={() => setTalking(false)} onSend={(note) => write(t, { from: "you", at: "Now", ...note })} />
           ) : (
             <>
               <Press onPress={() => void picture()} accessibilityLabel="Send a photo" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -146,7 +164,7 @@ function Talk({ thread: t }: { thread: Thread }) {
   );
 }
 
-function Said({ m, thread: t, last, fresh, onAsk }: { /** Puts words in the message box. */ onAsk: (text: string) => void; m: Message; thread: Thread; last: boolean; fresh: boolean }) {
+function Said({ m, step, thread: t, last, fresh, onAsk }: { /** How far it has got, if it’s yours. */ step: Step; /** Puts words in the message box. */ onAsk: (text: string) => void; m: Message; thread: Thread; last: boolean; fresh: boolean }) {
   const own = m.from === "you";
   const name = t.person.split(" ")[0];
   let body: React.ReactNode;
@@ -195,9 +213,12 @@ function Said({ m, thread: t, last, fresh, onAsk }: { /** Puts words in the mess
       <Animated.View entering={fresh ? FadeInDown.duration(260) : undefined} style={{ maxWidth: m.kind === "quote" ? 340 : "84%", width: m.kind === "quote" ? "94%" : undefined, alignSelf: own ? "flex-end" : "flex-start" }}>
         {body}
         {last && (
-          <T size={12} muted style={{ alignSelf: own ? "flex-end" : "flex-start", marginTop: 3, marginBottom: 6, marginHorizontal: 4 }}>
-            {m.at}
-          </T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: own ? "flex-end" : "flex-start", marginTop: 3, marginBottom: 6, marginHorizontal: 4 }}>
+            <T size={12} muted>
+              {m.at}
+            </T>
+            {own && !m.call && <Ticks step={step} />}
+          </View>
         )}
       </Animated.View>
     </>

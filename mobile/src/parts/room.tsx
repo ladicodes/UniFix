@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { Bell } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
@@ -47,6 +47,8 @@ export function Room({ things, at, onAt, head, open = true, children, below }: {
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const still = useReducedMotion();
+  // Nothing moves while another page is on top.
+  const here = useIsFocused();
   const opened = useOpened();
   const fixer = useSide() === "repairer";
   const h = Math.round(Math.min(620, Math.max(380, height * 0.55 + top * 0.5)));
@@ -120,7 +122,7 @@ export function Room({ things, at, onAt, head, open = true, children, below }: {
           {things.map((t, i) => (
             <Stand key={t.id} i={i} pos={pos} walk={walk} dark={dark} step={step} style={{ position: "absolute", left: (width - size) / 2, top: h * 0.825 - size * 0.92, width: size, height: size }}>
               <Press sink={i === at ? 1 : 0.97} disabled={i === at && !!t.trade} accessibilityLabel={t.label} accessibilityState={{ selected: i === at }} onPress={() => (t.trade ? arrive(i) : i === at ? router.push("/post") : arrive(i))} style={StyleSheet.absoluteFill}>
-                {t.compare && i === at ? <Compare name={picOf(t.what ?? "", t.trade!) ?? t.trade!} size={size} label={t.label} /> : t.trade ? <Thing trade={t.trade} what={t.what} fixed={t.fixed} size={size} live={i === at} /> : <Space size={size} />}
+                {t.compare && i === at ? <Compare name={picOf(t.what ?? "", t.trade!) ?? t.trade!} size={size} label={t.label} /> : t.trade ? <Thing trade={t.trade} what={t.what} fixed={t.fixed} size={size} live={here && i === at} /> : <Space size={size} />}
               </Press>
             </Stand>
           ))}
@@ -261,7 +263,7 @@ export function Who({ plain }: { /** Inside something that's already white. */ p
     <Press
       onPress={() => {
         tick();
-        router.navigate("/you");
+        router.navigate("/profile");
       }}
       accessibilityLabel="Your profile"
       hitSlop={4}
