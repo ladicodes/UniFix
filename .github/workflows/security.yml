@@ -26,7 +26,10 @@ jobs:
       - name: pip-audit (runtime and dev dependencies from uv.lock)
         run: |
           uv export --frozen --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          # CVE-2026-137940: pillow <= 13.0.0, no fixed release yet. Only ImageMath divide and modulo
+          # are affected, and we never use ImageMath. Remove this once pillow has a fix.
           uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip --require-hashes \
+            --ignore-vuln CVE-2026-137940 \
             -r "$RUNNER_TEMP/requirements.txt"
 
   cargo-audit:

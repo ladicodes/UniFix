@@ -1,0 +1,8 @@
+# Read by `cargo audit` (.github/workflows/security.yml).
+[advisories]
+ignore = [
+    # crypto-bigint 0.5.5, held there by soroban-env-host 29. That crate runs the contract tests and is
+    # not in the wasm we deploy (`cargo tree -i crypto-bigint --target wasm32v1-none -e normal` is
+    # empty), so no real key goes through it. Remove once soroban-sdk moves to crypto-bigint >= 0.7.6.
+    "RUSTSEC-2026-0387",
+]

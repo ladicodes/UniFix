@@ -1,6 +1,7 @@
 # gitleaks configuration (CI job: .github/workflows/security.yml).
 # Extends the default rules with a Stellar secret-seed rule. Allowlisted: the SEP-53 published
-# test vector used in the unit tests, and the placeholder values in .env.example.
+# test vector used in the unit tests, the placeholder values in .env.example, and Stellar account
+# addresses (G…) and contract ids (C…), which are public. Secret seeds start with S and still fail.
 
 [extend]
 useDefault = true
@@ -16,6 +17,7 @@ description = "Published test vectors and documented placeholders"
 regexes = [
   '''SAKICEVQLYWGSOJS4WW7HZJWAHZVEEBS527LHK5V4MLJALYKICQCJXMW''',  # SEP-53 test vector
   '''change-me[-a-z0-9]*''',
+  '''\b[GC][A-Z2-7]{55}\b''',  # public Stellar addresses and contract ids
 ]
 paths = [
   '''backend/\.env\.example''',
